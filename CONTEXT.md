@@ -45,3 +45,30 @@ The pre-registered criteria (calibration in negative-control cells, precision an
 **Clone fraction**:
 The fraction of covered cells in a compartment that carry a target's mutation, estimated per target from calls.
 _Avoid_: VAF, allele frequency (those are per-molecule, not per-cell)
+
+**Lymphoid-plausible target**:
+A target whose mutation could truly be present in lymphoid cells, because it belongs to the clonal-haematopoiesis gene class or arose early in the clone. Negative-control cells cannot be assumed wild-type there.
+_Avoid_: CH target (when the class assignment is meant)
+
+**Myeloid-restricted target**:
+Any target that is not lymphoid-plausible. Only at these targets does a MUT call in a negative-control cell count as a false MUT.
+
+### UMI collapse
+
+**Over-split**:
+One molecule counted as two or more molecules, because its UMI copies were not grouped together.
+_Avoid_: duplicate (ambiguous with PCR duplicates of one read)
+
+**Over-merge**:
+Two or more distinct molecules counted as one, because their UMIs were grouped together.
+_Avoid_: collision (a collision is only the chance similarity that can cause it)
+
+**Cross-cell null**:
+The UMI similarity expected by chance, measured between UMIs at the same target in *different* cells, where no two UMIs can come from the same molecule.
+
+**Short-read anchor**:
+The independent molecule identity given by the 10x short-read UMIs of the same cell and gene, against which long-read molecule grouping is checked.
+
+**QC flag**:
+A pre-registered alarm on a quality-control metric that fired: a prompt to investigate, not a verdict and not a pass bar.
+_Avoid_: failure

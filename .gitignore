@@ -172,3 +172,6 @@ docs/genotyping_paths.xlsx
 
 # Clinical follow-up sheet: contains patient names, never commit
 docs/AML_FollowUP_categories_*.xlsx
+
+# WES ID key: name-derived sequencing aliases, never commit
+docs/PALM_AdultAML_WES_ID_*.xlsx

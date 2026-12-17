@@ -23,7 +23,7 @@ process GENOTYPING {
     script:
     def negative = negative_cells ? "--negative_cells ${negative_cells} --sample ${sample}" : ""
     """
-    python ${baseDir}/bin/long_reads/genotyping.py --input ${counts} --output ${sample}.csv --targets_output ${sample}_targets.csv --error_floor ${params.error_floor} --min_mut_umis ${params.min_mut_umis} --snv_min_base_quality ${params.snv_min_base_quality} ${negative}
+    python ${baseDir}/bin/long_reads/genotyping.py --input ${counts} --output ${sample}.csv --targets_output ${sample}_targets.csv --error_floor ${params.error_floor} --min_mut_umis ${params.min_mut_umis} --snv_min_base_quality ${params.snv_min_base_quality} --genotyping_mode ${params.genotyping_mode} ${negative}
     """
 
     stub:

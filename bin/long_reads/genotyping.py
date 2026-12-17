@@ -4,11 +4,19 @@ import argparse
 
 import numpy as np
 import pandas as pd
-from scipy.stats import binom
+from scipy.stats import beta, binom
 
 # Decision rule thresholds on p (genotyping.tex, section 4); not parameters
 MUT_P_MAX = 0.1
 WT_P_MIN = 0.9
+
+# Confidence level of strict mode's upper bound c_ub on the contamination rate
+# (the scored v3-ub rule, versions.md section 10); fixed, not a parameter
+UB_CONFIDENCE = 0.95
+
+# The null each genotyping mode calls with: relaxed (v3, the default and the
+# provisional setting) uses c_s, strict (v3-ub) the upper bound c_ub
+GENOTYPING_MODES = ("relaxed", "strict")
 
 # Error channels per target type: q_hat = w / (d * N)
 ERROR_CHANNELS = {"SNV": 2, "INDEL": 1}
@@ -73,6 +81,14 @@ def _parse_args():
         type=str,
         default=None,
         help="Sample name, used to select this sample's rows of --negative_cells.",
+    )
+    parser.add_argument(
+        "-g",
+        "--genotyping_mode",
+        type=str,
+        choices=GENOTYPING_MODES,
+        default="relaxed",
+        help="The caller's null P_null: 'relaxed' (v3, the default) uses P_s + c_s, 'strict' (v3-ub) P_s + c_ub, the one-sided 95%% Clopper-Pearson upper bound on the contamination rate. One mode per run.",
     )
 
     args = parser.parse_args()
@@ -157,7 +173,7 @@ def annotate(counts):
 ERROR_COLUMNS = [
     "target_id", "gene", "type", "N", "w", "d", "q_hat", "eps", "P_s", "floor_applied",
 ]
-CONTAMINATION_COLUMNS = ["n_neg_cells", "n_neg_umis", "n_neg_mut", "c_s", "P_null"]
+CONTAMINATION_COLUMNS = ["n_neg_cells", "n_neg_umis", "n_neg_mut", "c_s", "c_ub", "P_null", "mode"]
 
 
 def target_error(table, error_floor=1e-4):
@@ -192,7 +208,40 @@ def target_error(table, error_floor=1e-4):
     return targets[ERROR_COLUMNS]
 
 
-def target_contamination(table, targets, negative_cells):
+def contamination_upper_bound(n_neg_mut, n_neg_umis):
+    """
+    One-sided Clopper-Pearson upper bound c_ub on the contamination rate.
+
+    CPU(x, n) = Beta^-1(UB_CONFIDENCE; x + 1, n - x), with x = n_neg_mut MUT of
+    n = n_neg_umis negative-control UMIs; CPU = 1 when n = 0 (nothing bounds
+    the rate) or x = n. With x = 0 it is 1 - (1 - UB_CONFIDENCE)^(1/n).
+
+    Parameters:
+        n_neg_mut (int or np.ndarray): MUT UMIs of the negative-control cells (x).
+        n_neg_umis (int or np.ndarray): Their WT+MUT UMIs (n).
+
+    Returns:
+        float or np.ndarray: c_ub, in (0, 1].
+    """
+    x = np.asarray(n_neg_mut, dtype=float)
+    n = np.asarray(n_neg_umis, dtype=float)
+    bounded = (n > 0) & (x < n)
+    # Beta's second shape must be positive: evaluate it at 1 where unbounded
+    bound = np.where(
+        bounded, beta.ppf(UB_CONFIDENCE, x + 1, np.where(bounded, n - x, 1.0)), 1.0
+    )
+    return float(bound) if bound.ndim == 0 else bound
+
+
+def check_mode(mode):
+    """Raise ValueError unless mode is one of GENOTYPING_MODES."""
+    if mode not in GENOTYPING_MODES:
+        raise ValueError(
+            f"genotyping mode must be one of {', '.join(GENOTYPING_MODES)}, not {mode!r}"
+        )
+
+
+def target_contamination(table, targets, negative_cells, mode="relaxed"):
     """
     Estimate the contamination of each target from its negative-control cells.
 
@@ -202,15 +251,21 @@ def target_contamination(table, targets, negative_cells):
     n_neg_umis, the fraction of their labelled WT+MUT UMIs that read MUT, is
     the probability that a UMI of a cell without the mutation reads MUT by
     contamination; the OTH-based error q_hat cannot see it, because a
-    contaminating molecule gives a clean MUT consensus. P_null = P_s + c_s is
-    the per-UMI probability used by the caller. Without negative-control cells,
-    or when they show no labelled UMI at the target, c_s = 0 and P_null = P_s,
-    which is the genotype-v2 behaviour.
+    contaminating molecule gives a clean MUT consensus. Without
+    negative-control cells, or when they show no labelled UMI at the target,
+    c_s = 0. c_ub is the upper bound on the rate (contamination_upper_bound),
+    1 when the target has no negative-control UMIs.
+
+    P_null, the per-UMI probability used by the caller, depends on the mode:
+    min(1, P_s + c_s) in relaxed mode (v3; P_null = P_s, the genotype-v2
+    behaviour, when c_s = 0) and min(1, P_s + c_ub) in strict mode (v3-ub).
+    Both c_s and c_ub are reported in either mode.
 
     Parameters:
         table (pd.DataFrame): Output of annotate.
         targets (pd.DataFrame): Output of target_error.
         negative_cells (set): Barcodes of the negative-control cells.
+        mode (str, optional): 'relaxed' or 'strict'. Defaults to 'relaxed'.
 
     Returns:
         pd.DataFrame: targets with CONTAMINATION_COLUMNS appended.
@@ -233,7 +288,10 @@ def target_contamination(table, targets, negative_cells):
         targets["n_neg_mut"] / targets["n_neg_umis"].where(targets["n_neg_umis"] > 0),
         0.0,
     )
-    targets["P_null"] = (targets["P_s"] + targets["c_s"]).clip(upper=1.0)
+    targets["c_ub"] = contamination_upper_bound(targets["n_neg_mut"], targets["n_neg_umis"])
+    c = targets["c_s"] if mode == "relaxed" else targets["c_ub"]
+    targets["P_null"] = (targets["P_s"] + c).clip(upper=1.0)
+    targets["mode"] = mode
     return targets
 
 
@@ -374,9 +432,12 @@ OUTPUT_COLUMNS = [
 
 
 def call_targets(counts, error_floor=1e-4, min_mut_umis=1, snv_min_base_quality=20,
-                 negative_cells=frozenset()):
+                 negative_cells=frozenset(), mode="relaxed"):
     """
     Call every cell x target with its target's pooled error and contamination.
+
+    One mode per run: the calls use the mode's null (see target_contamination),
+    and the tables have the same columns in both modes.
 
     Parameters:
         counts (pd.DataFrame): Collapsed consensus counts with columns
@@ -390,14 +451,20 @@ def call_targets(counts, error_floor=1e-4, min_mut_umis=1, snv_min_base_quality=
         negative_cells (set, optional): Barcodes of the negative-control cells,
                                         from read_negative_cells. Defaults to
                                         none, so c_s = 0 at every target.
+        mode (str, optional): Genotyping mode, 'relaxed' (P_null = P_s + c_s)
+                              or 'strict' (P_null = P_s + c_ub). Defaults to
+                              'relaxed'.
 
     Returns:
         Tuple[pd.DataFrame, pd.DataFrame]: <sample>.csv, one row per
             cell x target with OUTPUT_COLUMNS, and <sample>_targets.csv, one
             row per target with TARGET_COLUMNS.
     """
+    check_mode(mode)
     table = annotate(counts)
-    targets = target_contamination(table, target_error(table, error_floor), negative_cells)
+    targets = target_contamination(
+        table, target_error(table, error_floor), negative_cells, mode
+    )
     by_target = targets.set_index("target_id")
     for col in ["P_s", "c_s", "P_null"]:
         table[col] = table["target_id"].map(by_target[col])
@@ -509,14 +576,15 @@ def main():
     negative_cells = read_negative_cells(args.negative_cells, args.sample)
     table, targets = call_targets(
         pd.read_csv(args.input), args.error_floor, args.min_mut_umis,
-        args.snv_min_base_quality, negative_cells,
+        args.snv_min_base_quality, negative_cells, args.genotyping_mode,
     )
     table.to_csv(args.output, index=False)
     targets.to_csv(args.targets_output, index=False)
 
     # collect statistics
     lines = (
-        summarise(table)
+        [f"Genotyping mode: {args.genotyping_mode}"]
+        + summarise(table)
         + summarise_calls(table, targets, args.min_mut_umis)
         + summarise_contamination(table, targets)
     )

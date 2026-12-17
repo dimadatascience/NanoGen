@@ -190,6 +190,14 @@
                     "description": "Minimum number of MUT UMIs for a MUT call.",
                     "help_text": "Spec symbol m_min. A cell × target is called MUT only if m >= m_min and p < 0.1; cells with 0 < m < m_min are undetermined. Set 2 to check that results do not rest on single-UMI MUT calls. Units: UMIs.",
                     "fa_icon": "fas fa-sort-numeric-up"
+                },
+                "genotyping_mode": {
+                    "type": "string",
+                    "default": "relaxed",
+                    "enum": ["relaxed", "strict"],
+                    "description": "The caller's null: relaxed (v3, provisional default) or strict (v3-ub, opt-in).",
+                    "help_text": "Spec symbol P_null, the per-UMI null MUT probability. relaxed: P_null = min(1, P_s + c_s), the point estimate of the contamination rate (v3, the provisional setting). strict: P_null = min(1, P_s + c_ub), its one-sided 95% Clopper-Pearson upper bound (v3-ub), which calls fewer cells MUT. The two modes were offered post hoc. One mode per run; both c_s and c_ub are reported in <sample>_targets.csv.",
+                    "fa_icon": "fas fa-toggle-on"
                 }
             }
         },

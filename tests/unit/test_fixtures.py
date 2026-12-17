@@ -316,6 +316,11 @@ def test_readcount_reports_insertion_and_homopolymer_deletion(tmp_path):
 # --- drift check -------------------------------------------------------------
 
 
+def test_committed_fixtures_match_the_generator():
+    # Every committed fixture file, negative_cells.csv included, is generated
+    assert make_fixtures.check(DATA) == []
+
+
 def test_check_reports_drift(tmp_path):
     copy = tmp_path / "synthetic"
     shutil.copytree(DATA, copy)

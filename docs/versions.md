@@ -28,7 +28,7 @@ Issues are cited as provenance only; where an issue and the code disagree, the c
 14. [Container, tests and CI](#14-container-tests-and-ci)
 15. [Side changes (prototype, unmerged)](#15-side-changes-prototype-unmerged)
 16. [Known limits per version](#16-known-limits-per-version)
-17. [Pending: the WT depth threshold k_min](#17-pending-the-wt-depth-threshold-k_min)
+17. [The WT depth threshold k_min (decided, not in code)](#17-the-wt-depth-threshold-k_min-decided-not-in-code)
 18. [Provenance: issue → PR → commit](#18-provenance-issue--pr--commit)
 
 ## 1. The versions
@@ -343,7 +343,7 @@ Source of truth from v2 on: [`nextflow_schema.json`][v3-schema], validated befor
 | `validate_params` | `false` | **`true`** | = | — | |
 
 - **Retired parameters still run.** `WorkflowMain.warnRetiredParams` logs a migration message for each one (in any of its spellings: `a_b`, `a-b`, `aB`), and its value is ignored. So `--baseline_error 1e-3` on v2 runs with ε = 1e-4.
-- **Constants that are not parameters:** k = 1 (`INDEL_K`), the 0.1 / 0.9 call thresholds, the error channels d (2 SNV, 1 indel), and the WT depth threshold k ≥ 2 ([§17](#17-pending-the-wt-depth-threshold-k_min)).
+- **Constants that are not parameters:** k = 1 (`INDEL_K`), the 0.1 / 0.9 call thresholds, the error channels d (2 SNV, 1 indel), and the WT depth threshold k ≥ 2 ([§17](#17-the-wt-depth-threshold-k_min-decided-not-in-code)).
 - **Prototype parameters** are not on any merged or version branch: `known_bc` (a samplesheet column) and `indel_window` ([§15](#15-side-changes-prototype-unmerged)).
 
 ## 12. Output schema
@@ -501,7 +501,7 @@ Both are documented here because the v3-era runs used their effects. Neither is 
 - **Miscalibrated in negatives by 6–400×** ([negative-control scoring][doc-negctl]). `min_mut_umis` = 2 calibrates only by abstaining.
 - **Within-molecule mixing of 5–13 % at het targets** (chimeras / template switching) is below f_min and goes uncorrected ([UMI measurement][doc-umi-meas], 4b).
 - **Indel blind spots.** Position-shifted indels stay off the per-site line (§7, §15). Weak indel signal that sits in mixed UMIs can't be called by any per-UMI majority rule ([PALM09E indel MUT loss][i70]).
-- **WT on k = 2.** A cell is called WT on m = 0 and k ≥ 2, so `het_detect_lb` can be 0.75 ([§17](#17-pending-the-wt-depth-threshold-k_min)).
+- **WT on k = 2.** A cell is called WT on m = 0 and k ≥ 2, so `het_detect_lb` can be 0.75. k_min = 3 is decided but not in code ([§17](#17-the-wt-depth-threshold-k_min-decided-not-in-code)).
 - **Run-to-run noise.** Identical FASTQ runs differ in about 40 calls. Use the tagged-BAM entry to compare.
 
 ### v3
@@ -522,11 +522,72 @@ Both are documented here because the v3-era runs used their effects. Neither is 
 - **Chosen in-sample** on PALM09E T3.
 - **Targets without negatives are silenced.** With n_neg_umis = 0 (or x = n), CPU = 1, so P_null_ub = 1. No MUT call is possible at that target, and every covered cell with m ≥ 1 or k ≥ 2 is called WT.
 
-## 17. Pending: the WT depth threshold k_min
+## 17. The WT depth threshold k_min (decided, not in code)
 
-Every version calls a cell WT on **m = 0 and k ≥ 2**. The constant is hard-coded (`wt >= 2` in v1, `(mut == 0) & (wt >= 2)` in v2/v3), and there is no parameter for it.
+Every version calls a cell WT on **m = 0 and k ≥ 2**. The constant is hard-coded (`wt >= 2` in v1, `(mut == 0) & (wt >= 2)` in v2/v3), and there is no parameter for it. v2/v3 also call WT on m ≥ m_min and p ≥ 0.9 (§8).
 
-> **Decision pending:** [Minimum WT UMIs for a WT call (k_min 3, 4 or 5)][i114]. Values under consideration are 3, 4 and 5, never 2. Once it's decided, this section will record the chosen k_min, its measured effect and the code change that implements it, which is a separate code ticket.
+### The decision
+
+**k_min = 3, for SNVs and indels.** It was decided in [Minimum WT UMIs for a WT call (k_min 3, 4 or 5)][i114] by a [pre-registered rule][i114-prereg] that a script applied mechanically to sealed tables, with no override ([resolution][i114-res]; script and aggregate output in [`docs/research/kmin/`][doc-kmin] on the throwaway branch `research/114-kmin`).
+
+- **One value everywhere.** The same k_min applies to every compartment, in both relaxed (v3) and strict (v3-ub) mode. It is never set per target.
+- **Reached through the floor, not a trade-off.** The candidates were 3, 4 and 5. The rule takes the smallest k that meets both the het-miss bound α = 0.10 and a 30 % coverage cap; otherwise the largest k within the cap, with a floor of 3. No k meets α, and no k stays within the cap for SNVs, so the rule falls to 3.
+- **α = 0.10 is not met.** P(het miss | k) = (1 − a_ref)^k, where a_ref is the 10th percentile of the allelic fraction over the clonal targets (catalogue §4). Meeting α at k ≤ 5 would need a_ref ≥ 0.37 for SNVs.
+- **Indels take the SNV value.** Their referent has only 3 clonal targets (fewer than 5). Their own result, also 3, is reported only.
+- **Robust.** A sensitivity grid (α ∈ {0.05, 0.10, 0.15} × cap ∈ {20, 30, 40} %) gives 3 in every cell.
+
+| | SNV | indel |
+|---|---|---|
+| Referent targets (C4-evaluable, clonal) | 7 | 3 |
+| a_ref | 0.347 | 0.102 |
+| P(het miss), binomial, k = 3 / 4 / 5 | 0.279 / 0.182 / 0.119 | 0.724 / 0.650 / 0.583 |
+| P(het miss), beta-binomial at median ρ, k = 3 / 4 / 5 | 0.573 / 0.555 / 0.541 | 0.842 / 0.827 / 0.816 |
+| Coverage cost, negative-control compartment at clonal targets, median over patients (n = 5), k = 3 / 4 / 5 | 45.6 / 58.7 / 62.7 % | 30.0 / 58.1 / 72.5 % |
+| **k_min** | **3** | **3** |
+
+The coverage cost is the share of WT calls with m = 0 and k < k_min among all MUT + WT calls at k = 2.
+
+### The p ≥ 0.9 clause becomes a het-exclusion test
+
+The clause `m ≥ min_mut_umis & p ≥ 0.9 → WT` is replaced. With m ≥ 1, a cell is called WT only if all three hold, and is NA otherwise:
+
+> p ≥ 0.9,  k ≥ k_min,  P(X ≤ m),  X ~ Binomial(m + k, a_ref)  ≤  α
+
+At m = 0 this reduces to the k_min rule. No m/n cap is used.
+
+### Measured effect (from the decision tables)
+
+- **Negative-control compartment** (WT is the truth there): k = 3 removes 45.6 % (SNV) and 30.0 % (indel) of calls, median over patients.
+- **Tumour compartment**, median / worst patient: 11.2 / 31.6 % (SNV), 16.2 / 66.7 % (indel). Reported only.
+- **The replaced clause** supplies 9.1 % of v3's tumour WT calls at clonal SNV targets (148 calls; v3-ub 171, 10.4 %). For indels it supplies 1 call (v3) and 7 (v3-ub). How many survive the het-exclusion test needs per-cell m and k. That count goes to the QC report.
+- **Plateau caveat.** In v3, the WT-call rate of tumour cells at clonal targets plateaus at k = 3 for SNVs but at k = 5 for indels, in all 5 patients. The indel plateau sits above the chosen k.
+
+**Read WT calls together with k.** At k = 3, about 1 in 4 het cells at the worst-decile SNV allelic fraction reads WT. A higher k would cost more than half of true-WT coverage.
+
+**Disclosure.** The driving dev saw three of the decision inputs (D3–D5) before the rule was fixed. They did not see D2 or the per-target allelic fractions. The mechanical rule removed discretion after unsealing.
+
+### Not in code: the handoff
+
+No version implements this. These changes go to the `/to-spec` handoff opened by the [confirmation verdict][i90], together with the relaxed/strict mode switch:
+
+1. **k_min = 3 as the default in both modes**, replacing the hard-coded 2. It should be a parameter.
+2. **The clause replaced by the het-exclusion test** above.
+3. **`het_detect_lb` → (1 − a_ref)^k**, replacing 1 − 0.5^k (§8).
+4. **A target-level P_null guard.** A target with P_null ≥ a_ref is uninformative, and all its cells are NA. This closes the P_null = 1 hole in v3 and v3-ub (§16).
+5. **A spec revision of `genotyping.tex`** (see below).
+
+The biology reviewer also suggested a dropout-corrected clone-fraction estimate (a mixture over the distribution of k). It is noted, not decided.
+
+### Spec: `genotyping.tex` needs a revision
+
+The spec lives on the v2/v3 branches only ([`docs/genotyping/genotyping.tex` @ `61d8809`][spec-v3]; `main` has none). Both the v2 and the v3 text state the k ≥ 2 rule, so it needs revising:
+
+- **§4, decision rule:** "WT: m = 0 and k ≥ 2, or p ≥ 0.9". The Undetermined class lists "m = 0 with k < 2".
+- **§4, the reduced rule:** "WT if no mutated UMI and at least two WT UMIs".
+- **§4 limitations, WT sensitivity:** reports 1 − 0.5^k as the het-detection lower bound, which ignores allelic imbalance.
+- **A pre-existing mismatch.** The spec's "or p ≥ 0.9" carries no m ≥ m_min condition, but the code does (`enough_mut & (p >= WT_P_MIN)`). Taken literally, the spec calls a cell WT at m = 0 and k = 1 (p = 1), which contradicts its own Undetermined line. The revision should state the m ≥ 1 condition of the het-exclusion test explicitly.
+
+The revision is not written here. It belongs to the same handoff.
 
 ## 18. Provenance: issue → PR → commit
 
@@ -593,6 +654,7 @@ v2 PRs merged into `genotype-v2`, in merge order:
 [doc-prereg]: https://github.com/dimadatascience/NanoGen/blob/e6f629f/docs/research/confirmation-preregistration.md
 [doc-verdict]: https://github.com/dimadatascience/NanoGen/blob/c637110/docs/research/confirmation-verdict.md
 [doc-mat94]: https://github.com/dimadatascience/NanoGen/blob/23bdfd7/docs/research/v3ub-calls/mat94.py
+[doc-kmin]: https://github.com/dimadatascience/NanoGen/blob/c43bd7a/docs/research/kmin/kmin114_decision.md
 
 <!-- links: issues -->
 [i3]: https://github.com/dimadatascience/NanoGen/issues/3
@@ -633,3 +695,5 @@ v2 PRs merged into `genotype-v2`, in merge order:
 [i91]: https://github.com/dimadatascience/NanoGen/issues/91
 [i94]: https://github.com/dimadatascience/NanoGen/issues/94
 [i114]: https://github.com/dimadatascience/NanoGen/issues/114
+[i114-prereg]: https://github.com/dimadatascience/NanoGen/issues/114#issuecomment-7816432937
+[i114-res]: https://github.com/dimadatascience/NanoGen/issues/114#issuecomment-7816536836

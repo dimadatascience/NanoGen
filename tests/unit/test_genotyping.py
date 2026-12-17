@@ -579,7 +579,7 @@ def test_cli_log_opens_with_the_genotyping_mode(tmp_path, mode):
     assert (tmp_path / "genotype.log").read_text().splitlines()[0] == f"Genotyping mode: {mode}"
 
 
-def test_cli_default_mode_is_relaxed_byte_for_byte(tmp_path):
+def test_cli_default_mode_is_relaxed(tmp_path):
     default = run_cli(tmp_path)
     relaxed = run_cli(tmp_path, "--genotyping_mode", "relaxed")
 
@@ -600,7 +600,7 @@ def test_cli_strict_mode_calls_with_the_upper_bound(tmp_path):
     assert [t["mode"] for t in targets] == ["strict", "strict"]
     assert [t["c_s"] for t in targets] == ["0.3333333333333333", "0.0"]
     assert float(targets[0]["c_ub"]) == pytest.approx(0.86465, abs=1e-5)
-    assert [t["c_ub"] for t in targets][1] == "1.0"
+    assert targets[1]["c_ub"] == "1.0"
     assert float(targets[0]["P_null"]) == pytest.approx(0.0001 + 0.86465, abs=1e-5)
     assert targets[1]["P_null"] == "1.0"
 
@@ -883,7 +883,7 @@ def test_genotyping_modes_are_relaxed_and_strict():
     assert gt.GENOTYPING_MODES == ("relaxed", "strict")
 
 
-def test_default_mode_is_relaxed_byte_for_byte():
+def test_default_mode_is_relaxed():
     default = gt.call_targets(mode_counts(), negative_cells=NEGATIVES)
     relaxed = gt.call_targets(mode_counts(), negative_cells=NEGATIVES, mode="relaxed")
 

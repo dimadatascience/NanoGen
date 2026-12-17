@@ -196,7 +196,7 @@
                     "default": "relaxed",
                     "enum": ["relaxed", "strict"],
                     "description": "The caller's null: relaxed (v3, provisional default) or strict (v3-ub, opt-in).",
-                    "help_text": "Spec symbol P_null, the per-UMI null MUT probability. relaxed: P_null = min(1, P_s + c_s), the point estimate of the contamination rate (v3, the provisional setting). strict: P_null = min(1, P_s + c_ub), its one-sided 95% Clopper-Pearson upper bound (v3-ub), which calls fewer cells MUT. The two modes were offered post hoc. One mode per run; both c_s and c_ub are reported in <sample>_targets.csv.",
+                    "help_text": "Spec symbol P_null, the per-UMI null MUT probability. relaxed: the point-estimate null P_null = min(1, P_s + c_s), c_s being the contamination rate (v3, the provisional setting). strict: the upper-bound null P_null = min(1, P_s + c_ub), c_ub being the one-sided 95% Clopper-Pearson upper bound on c_s (v3-ub), which calls fewer cells MUT. The two modes were offered post hoc. One mode per run; both c_s and c_ub are reported in <sample>_targets.csv.",
                     "fa_icon": "fas fa-toggle-on"
                 }
             }

@@ -72,3 +72,13 @@ The independent molecule identity given by the 10x short-read UMIs of the same c
 **QC flag**:
 A pre-registered alarm on a quality-control metric that fired: a prompt to investigate, not a verdict and not a pass bar.
 _Avoid_: failure
+
+### Calling WT
+
+**WT UMI threshold (k_min)**:
+The minimum number of WT UMIs a cell × target needs before it can be called WT; below it the call is NA. Set per variant class. Distinct from the reads needed per UMI and from the mutant UMIs needed for MUT.
+_Avoid_: WT depth threshold, depth, coverage
+
+**Het miss**:
+A heterozygous mutant cell whose observed UMIs all, or nearly all, come from the WT allele, so it looks WT. The tolerated probability of a het miss at the reference allele fraction is what k_min is chosen against.
+_Avoid_: het dropout, allelic dropout

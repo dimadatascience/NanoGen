@@ -1,0 +1,69 @@
+{
+ "exact_match": true,
+ "files": [
+  {
+   "file": "targets.tsv (all rows)",
+   "rows": 83,
+   "columns_compared": 64,
+   "only_arm": [],
+   "only_main": [],
+   "mismatches": []
+  },
+  {
+   "file": "targets.tsv (PALM07_E rows)",
+   "rows": 5,
+   "columns_compared": 64,
+   "only_arm": [],
+   "only_main": [],
+   "mismatches": []
+  },
+  {
+   "file": "pooled.tsv",
+   "rows": 4,
+   "columns_compared": 20,
+   "only_arm": [],
+   "only_main": [],
+   "mismatches": []
+  },
+  {
+   "file": "pooled_by_seed.tsv",
+   "rows": 80,
+   "columns_compared": 6,
+   "only_arm": [],
+   "only_main": [],
+   "mismatches": []
+  },
+  {
+   "file": "patients.tsv",
+   "rows": 16,
+   "columns_compared": 10,
+   "only_arm": [],
+   "only_main": [],
+   "mismatches": []
+  },
+  {
+   "file": "site_screen.tsv",
+   "rows": 57,
+   "columns_compared": 47,
+   "only_arm": [],
+   "only_main": [],
+   "mismatches": []
+  },
+  {
+   "file": "zero_info.tsv",
+   "rows": 8,
+   "columns_compared": 3,
+   "only_arm": [],
+   "only_main": [],
+   "mismatches": []
+  },
+  {
+   "file": "stage1_flags.tsv",
+   "rows": 83,
+   "columns_compared": 11,
+   "only_arm": [],
+   "only_main": [],
+   "mismatches": []
+  }
+ ]
+}

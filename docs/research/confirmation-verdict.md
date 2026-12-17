@@ -72,3 +72,30 @@ Recorded in the map's fog under "Outlier-flag revision", not as a ticket:
 - **Germline is implausible.** In-sample c_s is 0.077 (one MUT UMI over 11 covered negatives), far below the ≈ 0.5 a germline heterozygous site would show.
 - **An artefact cannot be decided from one UMI.** The hit is the thin-null mechanism of §4: in most seeds A holds no MUT, so a single ALT UMI in B is called.
 - It joins PALM09E T3 as a second example for any per-site guard a revised flag would add.
+
+## 7. §9 supplementary arm: PALM07E T1 and T3 (reported beside the verdict, cannot change it)
+
+Scored in [Score the §9 supplementary arm for PALM07E T1/T3](https://github.com/dimadatascience/NanoGen/issues/133); full report in [`confirmation-arm-palm07e.md`](confirmation-arm-palm07e.md).
+
+- **Why it exists.** PALM07E does have tumour/normal WES, which was missed and found after the pre-registration ([#121](https://github.com/dimadatascience/NanoGen/issues/121)). §3's "PALM07E and PALM21E have no WES" is therefore wrong for both patients. #77's frozen rule gives PALM07E clonal T1–T3. PALM21E stays "none", because no target is copy-neutral.
+- **Rules.** §9 of the pre-registration applies the identical §5–§6 rules in a separate section. Scope and deviations were fixed before scoring ([#129](https://github.com/dimadatascience/NanoGen/issues/129#issuecomment-7815945691)).
+- **Arm scope line:** "§9 supplementary arm: per-target precision on 2 covered, signal-bearing loci in 1 patient (PALM07E). 1 under-covered (T2) and 0 no-signal targets are listed." §6.5's three-patient test does not apply to a one-patient arm.
+
+| PALM07E | v3 FDR | v3-ub FDR | v3-ub loss |
+|---|---|---|---|
+| T1 | 0.082 pass | 0.069 pass | 0 % |
+| T3 (CCF bound straddles 0.8) | 0.141 pass | 0.111 pass | 7.4 % |
+| arm | | | 3.3 % |
+
+- **Agree.** Both contenders pass the §6.3 gate at T1 and T3, as at every gated locus of the main arm, so no fresh confirmation effort is triggered.
+- **Labels:** T3 "CCF bound straddles 0.8" (#87's yardstick: 0.73–1.12; non-gating). No new site exception, fragility change or weak-null flag; calibration is byte-identical to the main arm.
+- **Sensitivity:** T3 at ASCAT purity 0.44 has CCF 1.01. Dropping T3 leaves 1 locus in 1 patient, and both contenders still pass.
+- **Combined (supplementary only):** 8 + 2 loci in 5 patients, loss 10.7 % (main arm 11.2 %). The §1 verdict, the §2 scope line and the §6.1 table are unchanged.
+- **Exploratory, gates nothing:** PALM21E multiplicity line. 2 of 12 targets are clonal at every multiplicity (T1, §5.4-flagged; T2, unflagged), 1 is subclonal at every multiplicity, and 9 flip.
+- **Deviations:**
+  1. the WES was found late, not delivered late;
+  2. the clonal set comes from #77's rule as applied by #121;
+  3. outcomes existed but were unread at the no-signal commit;
+  4. a wrapper overrides #89's hard-coded target sets;
+  5. the WES and library 2 were confirmed to come from the same diagnosis sample.
+- **Implementation check:** the wrapper reproduces #89's `6a9a9fd` outputs exactly, apart from the set-dependent columns.

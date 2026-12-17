@@ -111,7 +111,9 @@ def same(a, b, name, key):
     """Exact equality of two frames on shared columns (NaN == NaN), rows aligned on key."""
     a, b = a.set_index(key).sort_index(), b.set_index(key).sort_index()
     assert list(a.index) == list(b.index), f"{name}: row keys differ"
-    cols = [c for c in a.columns if c in b.columns]
+    # set-dependent columns differ by design in every file (first run of this check compared stage1_flags'
+    # tumour_evaluable and failed on exactly the 17 main + 2 arm targets; see the report)
+    cols = [c for c in a.columns if c in b.columns and c not in SET_DEPENDENT]
     bad = []
     for c in cols:
         x, y = a[c], b[c]

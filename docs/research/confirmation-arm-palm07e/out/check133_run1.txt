@@ -1,0 +1,84 @@
+== md5
+b3852efa1bacf423ba2963928f2c73b8  /beegfs/scratch/ieo6129/scmseq/q65_probe/code/NanoGen-v3/bin/long_reads/genotyping.py
+bbd7bda1f13f840f5fa6b4e2aa2b1b19  /beegfs/scratch/ieo6129/scmseq/q133_arm/code/arm133.py
+4df5109256f8030a1d39ce30764601e9  /beegfs/scratch/ieo6129/scmseq/q133_arm/code/common89.py
+a959bc76165d0fc2135e40c286c702b6  /beegfs/scratch/ieo6129/scmseq/q133_arm/code/nosignal89.py
+cae3b31d0909ee6f5e552c67de08265b  /beegfs/scratch/ieo6129/scmseq/q133_arm/code/score89.py
+c006228e5c9b02262b6b7e065cf78aca  /beegfs/scratch/ieo6129/scmseq/q133_arm/code/score_lib.py
+3332ef2f90ec6825b1b99be6e5cc10fa  /beegfs/scratch/ieo6129/scmseq/q133_arm/code/wes133.py
+a3292ea79781785f00bd30d5b6bbb1cc  /beegfs/scratch/ieo6129/scmseq/q133_arm/code/pool86.tsv
+{
+ "exact_match": false,
+ "files": [
+  {
+   "file": "targets.tsv (all rows)",
+   "rows": 83,
+   "columns_compared": 64,
+   "only_arm": [],
+   "only_main": [],
+   "mismatches": []
+  },
+  {
+   "file": "targets.tsv (PALM07_E rows)",
+   "rows": 5,
+   "columns_compared": 64,
+   "only_arm": [],
+   "only_main": [],
+   "mismatches": []
+  },
+  {
+   "file": "pooled.tsv",
+   "rows": 4,
+   "columns_compared": 20,
+   "only_arm": [],
+   "only_main": [],
+   "mismatches": []
+  },
+  {
+   "file": "pooled_by_seed.tsv",
+   "rows": 80,
+   "columns_compared": 6,
+   "only_arm": [],
+   "only_main": [],
+   "mismatches": []
+  },
+  {
+   "file": "patients.tsv",
+   "rows": 16,
+   "columns_compared": 10,
+   "only_arm": [],
+   "only_main": [],
+   "mismatches": []
+  },
+  {
+   "file": "site_screen.tsv",
+   "rows": 57,
+   "columns_compared": 47,
+   "only_arm": [],
+   "only_main": [],
+   "mismatches": []
+  },
+  {
+   "file": "zero_info.tsv",
+   "rows": 8,
+   "columns_compared": 3,
+   "only_arm": [],
+   "only_main": [],
+   "mismatches": []
+  },
+  {
+   "file": "stage1_flags.tsv",
+   "rows": 83,
+   "columns_compared": 12,
+   "only_arm": [],
+   "only_main": [],
+   "mismatches": [
+    [
+     "tumour_evaluable",
+     19
+    ]
+   ]
+  }
+ ]
+}
+exact-match check FAILED

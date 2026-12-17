@@ -1,0 +1,83 @@
+{
+ "arm_targets": [
+  {
+   "target": "T1",
+   "status": "gated",
+   "leuk_covered": 247,
+   "n_s": 408,
+   "c_s": 0.0269607843137254,
+   "pi_hat": 0.4211467912807182,
+   "f_hat": 0.910292130014595,
+   "O_T_v3": 101,
+   "E_T_v3": 8.259235991842193,
+   "FDR_v3": 0.0817746137806157,
+   "gate_v3": "pass",
+   "O_T_v3-ub": 101,
+   "E_T_v3-ub": 6.952818540730541,
+   "FDR_v3-ub": 0.0688397875319855,
+   "gate_v3-ub": "pass",
+   "loss_target": 0.0,
+   "efficiency_v3": 0.9249769436819362,
+   "efficiency_v3-ub": 0.9322467019270376,
+   "undet_leuk_v3": 0.4777327935222672,
+   "undet_leuk_v3-ub": 0.4777327935222672
+  },
+  {
+   "target": "T3",
+   "status": "gated",
+   "leuk_covered": 242,
+   "n_s": 115,
+   "c_s": 0.0434782608695652,
+   "pi_hat": 0.3450154379124568,
+   "f_hat": 0.8539155344641343,
+   "O_T_v3": 81,
+   "E_T_v3": 11.442956594064148,
+   "FDR_v3": 0.1412710690625203,
+   "gate_v3": "pass",
+   "O_T_v3-ub": 75,
+   "E_T_v3-ub": 8.294864406604708,
+   "FDR_v3-ub": 0.1105981920880627,
+   "gate_v3-ub": "pass",
+   "loss_target": 0.074074074074074,
+   "efficiency_v3": 0.880365924797311,
+   "efficiency_v3-ub": 0.8332001324033336,
+   "undet_leuk_v3": 0.5289256198347108,
+   "undet_leuk_v3-ub": 0.5537190082644629
+  }
+ ],
+ "arm": {
+  "loci": 2,
+  "O_T_v3": 182,
+  "O_T_ub": 176,
+  "loss": 0.03296703296703296,
+  "all_pass_v3": true,
+  "all_pass_ub": true
+ },
+ "arm_without_T3": {
+  "loci": 1,
+  "O_T_v3": 101,
+  "O_T_ub": 101,
+  "loss": 0.0,
+  "all_pass_v3": true,
+  "all_pass_ub": true
+ },
+ "arm_scope_line": "\u00a79 supplementary arm: per-target precision on 2 covered, signal-bearing loci in 1 patient (PALM07E). 1 under-covered (T2) and 0 no-signal targets are listed.",
+ "combined": {
+  "loci": 10,
+  "patients": 5,
+  "O_T_v3": 2716.0,
+  "O_T_ub": 2425.0,
+  "loss": 0.1071428571428571,
+  "loss_le_5pct": false,
+  "main_loss": 0.1124704025256511
+ },
+ "main_gate_outcome": {
+  "v3": true,
+  "v3-ub": true
+ },
+ "disagree": false,
+ "disagreements": [],
+ "no_signal": [],
+ "flagged": [],
+ "note_6_5": "\u00a76.5's 'fewer than 3 patients' test does not apply to a one-patient arm."
+}

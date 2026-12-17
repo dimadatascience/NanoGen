@@ -1,0 +1,83 @@
+{
+ "verdict": "neither confirmed; v3 stays provisional",
+ "contenders": {
+  "v3": {
+   "pooled_pass": false,
+   "pooled_pass_fragility": false,
+   "tumour_gate_pass": true,
+   "tumour_side_evaluable": false,
+   "tumour_gate_fail": [],
+   "passes": false
+  },
+  "v3-ub": {
+   "pooled_pass": true,
+   "pooled_pass_fragility": true,
+   "tumour_gate_pass": true,
+   "tumour_side_evaluable": false,
+   "tumour_gate_fail": [],
+   "passes": false
+  }
+ },
+ "loss": 0.03296703296703296,
+ "loss_gate_pass": true,
+ "loss_by_patient": {
+  "PALM07_E": 0.03296703296703296
+ },
+ "O_T_gated_v3": 182.0,
+ "O_T_gated_ub": 176.0,
+ "deployment_outside_gated": {
+  "targets": 38,
+  "O_T_v3": 3170,
+  "O_T_ub": 2687,
+  "silenced_targets": 7
+ },
+ "fragile": false,
+ "site_exceptions": {
+  "v3": [
+   "AML5 T11"
+  ],
+  "v3-ub": []
+ },
+ "weak_null_pass": false,
+ "zero_info_fraction": 0.07432432432432433,
+ "zero_info_over_10pct": false,
+ "loci": 2,
+ "no_signal_loci": 0,
+ "gated_loci": [
+  "PALM07_E T1",
+  "PALM07_E T3"
+ ],
+ "patients_with_gated_locus": 1,
+ "locus_status": {
+  "PALM07_E T1": "gated",
+  "PALM07_E T3": "gated"
+ },
+ "no_signal_targets": [],
+ "under_covered": [
+  "PALM07_E T2"
+ ],
+ "flagged_pool_targets": [
+  "AML4 T3",
+  "AML4 T4",
+  "AML4 T9",
+  "AML5 T1",
+  "AML5 T10",
+  "AML5 T16",
+  "AML5 T4",
+  "PALM07_E T2",
+  "PALM07_E T4",
+  "PALM11_E T3",
+  "PALM14_E T2",
+  "PALM21_E T1",
+  "PALM21_E T5",
+  "sAML1 T10",
+  "sAML1 T11",
+  "sAML1 T12",
+  "sAML1 T2",
+  "sAML1 T7",
+  "sAML1 T8",
+  "sAML1 T9"
+ ],
+ "no_negative_data": [],
+ "scope_line": "Per-target precision confirmed on 2 covered, signal-bearing loci in 1 patients. 1 under-covered and 0 no-signal targets are listed. Thin-null loci: PALM14E {T3\u2013T5}."
+}

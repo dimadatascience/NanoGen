@@ -1,6 +1,7 @@
 # The committed synthetic fixtures (tests/fixtures/synthetic/) carry every
 # named scenario they claim to, and the drift check catches any change to them.
-# CI runs the drift check itself (make_fixtures.py --check) before pytest.
+# CI runs the drift check itself (make_fixtures.py --check) before pytest; a
+# test below repeats it, so a local pytest run catches drift too.
 
 import functools
 import shutil
@@ -314,6 +315,11 @@ def test_readcount_reports_insertion_and_homopolymer_deletion(tmp_path):
 
 
 # --- drift check -------------------------------------------------------------
+
+
+def test_committed_fixtures_match_the_generator():
+    # Every committed fixture file is produced by the generator, unchanged
+    assert make_fixtures.check(DATA) == []
 
 
 def test_check_reports_drift(tmp_path):

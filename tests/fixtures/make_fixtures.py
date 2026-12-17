@@ -5,6 +5,7 @@ Seeded synthetic fixtures for NanoGen tests. No real or patient data.
 Writes, under tests/fixtures/synthetic/:
     contig.fa, contig.fa.fai  one random contig with planted indel sites
     targets.bed               SNVs, a deletion, an insertion, a homopolymer indel
+    negative_cells.csv        negative-control cells (sample, cell) for --negative_cells
     cells/<CB>.bam            per-cell BAMs tagged CB/UB, as SPLIT_BAM emits them
     tagged/S1.bam             every cell's reads in one BAM, as FIXTAGS emits it
 
@@ -54,6 +55,10 @@ SNV_POSITIONS = {"SNV1": 301, "SNV2": 701}
 CELL_SNV = "AAACCCAAGAAACACT"
 CELL_MIX = "AAACCCAAGAAACCAT"
 CELL_DEL = "AAACCCAAGAAACCCA"
+
+# --negative_cells rows (sample, cell): S1's negative-control cell is CELL_SNV;
+# the S2 row names another sample, so a run on S1 must ignore it.
+NEGATIVE_CELLS = (("S1", CELL_SNV), ("S2", CELL_MIX))
 
 SCENARIOS = (
     "wt",  # a REF molecule at every target
@@ -246,6 +251,8 @@ def build(outdir):
     fasta.write_text(f">{CONTIG}\n" + "\n".join(lines) + "\n")
     pysam.faidx(str(fasta))
     (outdir / "targets.bed").write_text("".join("\t".join(map(str, r)) + "\n" for r in bed))
+    (outdir / "negative_cells.csv").write_text(
+        "sample,cell\n" + "".join(f"{s},{c}\n" for s, c in NEGATIVE_CELLS))
 
     header = pysam.AlignmentHeader.from_dict(
         {"HD": {"VN": "1.6", "SO": "coordinate"}, "SQ": [{"SN": CONTIG, "LN": CONTIG_LEN}]})

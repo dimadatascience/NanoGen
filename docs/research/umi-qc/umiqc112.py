@@ -486,19 +486,29 @@ class Suite:
             return
         D, nT = self.D, self.D.nT
         sr = self.sr
-        # short-read UMI table: (cell, target, umi) -> id
-        srk = pd.MultiIndex.from_arrays([sr["ci"].values, sr["ti"].values, sr["umi"].values])
-        srid = pd.Series(np.arange(len(sr)), index=srk)
-        hit = {}
+        # member raw UBs matched to the short-read UMIs of the same cell x target at Hamming <= 1 (the #108
+        # tolerance, cross-cell null <= 0.0002); unique matches only: a UB within 1 of exactly one short-read UMI.
+        # (Exact matching would make v2 over-split 0 by construction: a raw UB sits in one v2 cluster only.)
+        mm = pd.concat([pd.DataFrame({"ci": U.ci[U.mem_unit], "ti": U.ti[U.mem_unit], "ub": U.mem_str})
+                        for U in self.V.values()]).drop_duplicates()
+        srt = pd.DataFrame({"ci": sr["ci"].values, "ti": sr["ti"].values, "s": np.arange(len(sr))})
+        P = mm.merge(srt, on=["ci", "ti"])
+        strlen = np.fromiter((len(x) for x in D.STR), dtype=np.int64, count=len(D.STR))
+        P = P[strlen[P["ub"].values] == 12]
+
+        def enc(x):
+            return np.array(list(x), dtype="S12").view(np.uint8).reshape(-1, 12)
+
+        h = (enc(D.STR[P["ub"].values]) != enc(sr["umi"].values[P["s"].values])).sum(1)
+        P = P.assign(h=h)[h <= 1]
+        P = P[P.groupby(["ci", "ti", "ub"])["s"].transform("size") == 1]
+        self.meta["U2_ub_matches"] = dict(unique=int(len(P)), exact=int((P["h"] == 0).sum()))
+        hit, hitcnt = {}, {}
         for ver, U in self.V.items():
-            ubs = D.ub[U.rows]
-            ok = ubs >= 0
-            # member raw UBs that equal a short-read UMI of the same cell x target (exact: a match is unique)
-            q = pd.MultiIndex.from_arrays([D.ci[U.rows][ok], D.ti[U.rows][ok], D.STR[ubs[ok]]])
-            sid = srid.reindex(q).values
-            m = ~np.isnan(sid)
-            pairs = pd.DataFrame({"u": U.inv[ok][m], "s": sid[m].astype(np.int64)}).drop_duplicates()
-            hit[ver] = pairs
+            q = pd.DataFrame({"u": U.mem_unit, "ci": U.ci[U.mem_unit], "ti": U.ti[U.mem_unit], "ub": U.mem_str,
+                              "cnt": U.mem_cnt}).merge(P[["ci", "ti", "ub", "s"]], on=["ci", "ti", "ub"])
+            hit[ver] = q[["u", "s"]].drop_duplicates()
+            hitcnt[ver] = q
         common = np.intersect1d(hit["v1"]["s"].unique(), hit["v2"]["s"].unique())
         nsr = len(sr)
         incommon = np.zeros(nsr, bool)
@@ -523,7 +533,7 @@ class Suite:
             span2 = np.zeros(U.n, bool)
             span2[c.index.values[c.values >= 2]] = True
             Nm, Nsp = self.agg(hasm, U), self.agg(span2, U)
-            # unique-match rate: clusters with >= 1 exact short-read match, among clusters in cells with SR UMIs
+            # unique-match rate: clusters with >= 1 unique short-read match, among clusters in cells with SR UMIs
             anym = np.zeros(U.n, bool)
             anym[hit[ver]["u"].unique()] = True
             srcell = np.zeros((len(D.cells), nT), bool)
@@ -541,16 +551,14 @@ class Suite:
         # allowance: v2's own merge rule (LD <= 2 + absorb ratio) applied to the common short-read UMIs of each
         # cell x target bundle, with their long-read read counts in the v2 bundle
         U = self.V["v2"]
-        p = hit["v2"][incommon[hit["v2"]["s"].values]]
-        mem = pd.DataFrame({"u": U.mem_unit, "str": U.mem_str, "cnt": U.mem_cnt})
-        srstr = pd.Series(sr["umi"].values)
-        p = p.assign(umi=srstr.values[p["s"].values], ci=sci[p["s"].values], ti=sti[p["s"].values])
-        mem = mem.assign(umi=D.STR[mem["str"].values])
-        cnts = p.merge(mem, on=["u", "umi"])[["ci", "ti", "s", "umi", "cnt"]].groupby(["ci", "ti", "s", "umi"])["cnt"].sum()
+        q = hitcnt["v2"]
+        q = q[incommon[q["s"].values]]
+        cnts = q.groupby(["ci", "ti", "s"])["cnt"].sum()
+        srumi = sr["umi"].values
         grp_tot = np.zeros((len(D.cells), nT))
         grp_2 = np.zeros((len(D.cells), nT))
         for (ci, ti), g in cnts.groupby(level=[0, 1]):
-            counts = {u: int(c) for (_, _, _, u), c in g.items()}
+            counts = {srumi[sid]: int(c) for (_, _, sid), c in g.items()}
             cl = ug.cluster_umis(counts, max_ld=MAX_LD, ratio=RATIO, small_reads=SMALL)
             sz = Counter(cl.values())
             grp_tot[ci, ti] = len(sz)

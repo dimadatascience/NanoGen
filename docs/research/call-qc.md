@@ -79,61 +79,25 @@ C12 seed-median false-MUT rate in negative cells, all targets:
 6. **D1 plateau.** Weighted fit of c + b·e^(−λ(n−2)) over n = 2…8. The plateau n is the first n where the fitted excess is < 0.02. The fit is unstable where no plateau is reached by n = 8.
 7. **C5 reasons (i)/(ii).** The call tables cannot tell "no covering unit" from "sub-n_min / discarded" when OTH and MIS are both 0. Reason (ii) is therefore only its OTH/MIS-only part; the rest sits in (i).
 
-## Caveat on C7, C4 and D2
+## Caveat on C7 and C4 (and the D2 model)
 
 The joint ML fit sits at π ≈ 1 for most clonal targets, with large within-cell overdispersion: ρ is 0.6 to 0.98. With overdispersion that strong, the beta-binomial mutant component itself puts mass at m = 0, so π and ρ trade off.
 
 The profile-likelihood rule still marks many targets identifiable. In that case "no C7 alarm" mainly says π is consistent with CCF ≈ 1, and C7 has little power to detect under-calling.
 
-D2 inherits this. Under the fitted (a_t, ρ), P(het cell reads WT | k) barely falls with k: PALM14E T6 goes from 0.43 at k = 2 to 0.36 at k = 8. If some of ρ is really π < 1, D2 overstates dropout.
+D2 is computed under the same fitted (a_t, ρ), so it inherits this model dependence. The k_min ticket should weigh it with that in mind.
 
-## Decision inputs for k_min (#114): tumour, clonal targets, per patient
+## Decision inputs for k_min (#114): sealed
 
-### α referent (frozen)
-The 10th percentile of v3 a_t over C4-evaluable clonal targets, with PALM14E T3–T5 counted once:
+The catalogue (§4) requires #114 to state the numeric α and the maximum coverage cost **before** D1–D5 are opened. This summary therefore gives only where the tables are, not their values.
 
-| Variant class | Targets | a at P10 | P(het reads WT \| k), binomial: k = 2…5 | Beta-binomial at median ρ: k = 2…5 |
-|---|---|---|---|---|
-| SNV | 7 | 0.347 | 0.43, 0.28, 0.18, 0.12 | 0.60, 0.57, 0.55, 0.54 |
-| indel | 3 | 0.102 | 0.81, 0.72, 0.65, 0.58 | 0.86, 0.84, 0.83, 0.82 |
+**Disclosure.** The first commit of this file (`ff3b1d0`) and the working session of #113 showed D2–D5 values. This commit seals them. #114 records that breach.
 
-### D3: coverage cost
-WT calls lost (WT → NA) as a share of calls at k = 2, tumour cells, clonal targets:
-
-| Patient | v1 (k_min 3/4/5) | v3 (k_min 3/4/5) | v3-ub (k_min 3/4/5) |
-|---|---|---|---|
-| PALM08E | 0.17/0.23/0.26 | 0.17/0.29/0.39 | 0.18/0.30/0.40 |
-| PALM11E | 0.07/0.13/0.17 | 0.16/0.30/0.41 | 0.16/0.30/0.41 |
-| PALM14E | 0.05/0.07/0.09 | 0.09/0.14/0.19 | 0.11/0.17/0.23 |
-| AML5 | 0.04/0.05/0.06 | 0.12/0.13/0.13 | 0.17/0.18/0.18 |
-| sAML1 | 0.04/0.06/0.07 | 0.23/0.30/0.34 | 0.28/0.36/0.41 |
-
-Negative-control cells lose more: v3 at k_min 5 loses 0.50–0.77 of their calls, across patients.
-
-### D4: clone-fraction shift
-Tumour cells, clonal targets, call-based clone fraction among cells with n ≥ k_min, relative to k = 2:
-
-| Patient | v3: k_min 3/4/5 |
-|---|---|
-| PALM08E | ≤ 0.01 |
-| PALM14E | ≤ 0.02 |
-| PALM11E | +0.04/+0.07/+0.11 |
-| AML5 | +0.13/+0.13/+0.12 |
-| sAML1 | +0.14/+0.23/+0.27 |
-
-### D5: WT calls from the `m ≥ min_mut_umis & p ≥ 0.9` clause
-Tumour cells, clonal targets:
-
-| Patient | v1 | v3 | v3-ub |
-|---|---|---|---|
-| PALM14E | 0 | 112 (24 % of WT) | 118 |
-| AML5 | 0 | 25 (30 %) | 25 |
-| sAML1 | 0 | 12 | 17 |
-| PALM08E | 0 | 0 | 18 |
-| PALM11E | 0 | 0 | 0 |
-| AML4 | 0 | 0 | 0 |
-
-v1's negative-binomial rule never calls a cell with m ≥ 1 WT.
-
-### Full tables
-Per target, per compartment and with CIs, in `out/full/collect/kmin_D{1,2,3,4,5}.tsv`, `kmin_D1_plateau.tsv` and `kmin_alpha_referent.tsv`.
+| Input | File (HPC `q113_callqc/out/full/collect/`) | Content |
+|---|---|---|
+| D1 | `kmin_D1.tsv`, `kmin_D1_plateau.tsv` | WT-call rate by n = 2…8 (8 = ≥ 8), tumour cells, clonal targets, per patient × class × version, with CI. Weighted plateau fit c + b·e^(−λ(n−2)); plateau n = first n with fitted excess < 0.02 |
+| D2 | `kmin_D2.tsv` | P(het cell reads WT \| k) = BB(0 \| k; a_t, ρ_t) from the C7 joint fit, per clonal target × count set, with CI |
+| α referent | `kmin_alpha_referent.tsv` | 10th percentile (numpy linear) of v3 a_t over C4-evaluable clonal targets (≥ 100 tumour cells with n ≥ 3), PALM14E T3–T5 once, per variant class: SNV 7 targets, indel 3 targets. P(het reads WT \| k) at that a is given both binomially and as a beta-binomial at the median ρ |
+| D3 | `kmin_D3.tsv` | WT → NA share of the calls at k = 2, per k_min ∈ {3, 4, 5}, per compartment, clonal and all targets, per version |
+| D4 | `kmin_D4.tsv` | Clone-fraction shift vs k = 2. Primary: among cells with n ≥ k_min. Also: the k_min rule variant |
+| D5 | `kmin_D5.tsv` | Count (and share of WT calls) of WT calls from the `m ≥ min_mut_umis & p ≥ 0.9` clause, tumour cells, clonal targets, per version |

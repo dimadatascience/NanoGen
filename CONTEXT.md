@@ -34,7 +34,11 @@ _Avoid_: blasts (when the annotated group is meant)
 
 **Clonal target**:
 A target whose mutation is carried by essentially every cell of the tumour compartment, so a sensitive caller should call most covered tumour cells MUT.
-_Avoid_: driver, truncal
+_Avoid_: driver, truncal, trunk tier (a bulk WES estimate, not this property)
+
+**Clonal set**:
+The targets a confirmation scoring pre-registered as clonal targets before scoring, used to measure a caller's sensitivity. Membership records that selection, not a fresh judgement: a target can be clonal yet outside the set, for example when its sample entered the scoring as having no WES.
+_Avoid_: clonal (when membership of the set is meant)
 
 **Held-out split**:
 A random split of a sample's negative-control cells into two halves: one half estimates the contamination rate, and the other half tests whether the caller's false MUT calls match what that rate predicts.
@@ -65,6 +69,12 @@ _Avoid_: lab sheet (which holds aliases and coverage, not the mapping)
 
 **Batch prefix**:
 The leading `PALM04` of a coded WES ID such as `PALM04xxxx-1TAD104`. It marks the sequencing batch, not the patient: `PALM04xxxx` is not PALM-04. Only the WES ID key turns the code that follows into a study ID.
+
+### Bulk WES clonality
+
+**WES tier**:
+The class bulk WES assigns to a mutation from its copy-number-corrected cancer-cell fraction: **trunk** (point estimate ≥ 0.8), **subclonal** (below 0.8), or **untiered** (no WES call, or no corrected fraction can be computed, as in a non-diploid sample without mutation multiplicity). The single-cell clone fraction never moves a mutation between tiers.
+_Avoid_: clonal, truncal (when the trunk tier is meant)
 
 ### UMI collapse
 

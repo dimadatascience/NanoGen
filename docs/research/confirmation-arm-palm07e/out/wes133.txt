@@ -1,0 +1,51 @@
+== md5
+b3852efa1bacf423ba2963928f2c73b8  /beegfs/scratch/ieo6129/scmseq/q65_probe/code/NanoGen-v3/bin/long_reads/genotyping.py
+bbd7bda1f13f840f5fa6b4e2aa2b1b19  /beegfs/scratch/ieo6129/scmseq/q133_arm/code/arm133.py
+4df5109256f8030a1d39ce30764601e9  /beegfs/scratch/ieo6129/scmseq/q133_arm/code/common89.py
+a959bc76165d0fc2135e40c286c702b6  /beegfs/scratch/ieo6129/scmseq/q133_arm/code/nosignal89.py
+cae3b31d0909ee6f5e552c67de08265b  /beegfs/scratch/ieo6129/scmseq/q133_arm/code/score89.py
+c006228e5c9b02262b6b7e065cf78aca  /beegfs/scratch/ieo6129/scmseq/q133_arm/code/score_lib.py
+3332ef2f90ec6825b1b99be6e5cc10fa  /beegfs/scratch/ieo6129/scmseq/q133_arm/code/wes133.py
+a3292ea79781785f00bd30d5b6bbb1cc  /beegfs/scratch/ieo6129/scmseq/q133_arm/code/pool86.tsv
+## PALM07E: purity (frozen rule) 0.4895 (largest gap 0.057 above 0.166, top n=3); table 0.4895; ASCAT 0.44
+target	DP	VAF	VAF_wilson95	CCF	CCF_wilson95	clonal	straddles_0.8	CCF_at_ASCAT
+T1	211	0.2654	[0.2104, 0.3288]	1.084	[0.860, 1.344]	True	False	1.206
+T2	237	0.2447	[0.1943, 0.3032]	1.000	[0.794, 1.239]	True	True	1.112
+T3	301	0.2226	[0.1793, 0.2729]	0.910	[0.732, 1.115]	True	True	1.012
+T4	217	0.1659	[0.1223, 0.2211]	0.678	[0.500, 0.904]	False	True	0.754
+T5	152	0.1447	[0.0976, 0.2094]	0.591	[0.399, 0.856]	False	True	0.658
+## PALM21E multiplicity line at frozen-rule purity (descriptive) 0.6522
+target	CN	minorCN	M	CCF_m1	CCF_mM	class
+T1	4	NA	4	3.582	0.896	clonal at every multiplicity
+T2	3	0	3	2.638	0.879	clonal at every multiplicity
+T3	3	1	2	1.425	0.713	flips
+T4	3	1	2	1.416	0.708	flips
+T5	3	NA	3	1.329	0.443	flips
+T6	3	1	2	1.326	0.663	flips
+T7	3	1	2	1.089	0.544	flips
+T8	4	2	2	1.337	0.669	flips
+T9	3	1	2	1.054	0.527	flips
+T10	4	NA	4	1.025	0.256	flips
+T11	3	1	2	0.819	0.410	flips
+T12	3	NA	3	0.505	0.168	subclonal at every multiplicity
+  clonal at every multiplicity: 2 T1,T2
+  subclonal at every multiplicity: 1 T12
+  flips: 9 T3,T4,T5,T6,T7,T8,T9,T10,T11
+## PALM21E multiplicity line at DRAGEN purity 0.6200
+target	CN	minorCN	M	CCF_m1	CCF_mM	class
+T1	4	NA	4	3.695	0.924	clonal at every multiplicity
+T2	3	0	3	2.742	0.914	clonal at every multiplicity
+T3	3	1	2	1.481	0.741	flips
+T4	3	1	2	1.472	0.736	flips
+T5	3	NA	3	1.381	0.460	flips
+T6	3	1	2	1.378	0.689	flips
+T7	3	1	2	1.131	0.566	flips
+T8	4	2	2	1.379	0.690	flips
+T9	3	1	2	1.096	0.548	flips
+T10	4	NA	4	1.057	0.264	flips
+T11	3	1	2	0.851	0.426	flips
+T12	3	NA	3	0.525	0.175	subclonal at every multiplicity
+  clonal at every multiplicity: 2 T1,T2
+  subclonal at every multiplicity: 1 T12
+  flips: 9 T3,T4,T5,T6,T7,T8,T9,T10,T11
+== done

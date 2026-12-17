@@ -53,6 +53,19 @@ _Avoid_: CH target (when the class assignment is meant)
 **Myeloid-restricted target**:
 Any target that is not lymphoid-plausible. Only at these targets does a MUT call in a negative-control cell count as a false MUT.
 
+### Bulk WES identity
+
+**Study ID**:
+The identifier of a patient sample in the study: PALM-nn for paediatric samples (with a timepoint suffix such as -E or -R), or the WES folder label (AML2, sAML16, …) for adult samples.
+_Avoid_: patient number (when a coded WES ID is meant)
+
+**WES ID key**:
+The authoritative table that maps each coded WES sequencing ID, tumour or normal, to its study ID. It is the only source for that mapping: a sample's name or folder label never establishes it on its own.
+_Avoid_: lab sheet (which holds aliases and coverage, not the mapping)
+
+**Batch prefix**:
+The leading `PALM04` of a coded WES ID such as `PALM04xxxx-1TAD104`. It marks the sequencing batch, not the patient: `PALM04xxxx` is not PALM-04. Only the WES ID key turns the code that follows into a study ID.
+
 ### UMI collapse
 
 **Over-split**:

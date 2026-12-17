@@ -8,9 +8,9 @@ name: ci
 
 on:
   pull_request:
-    branches: [genotype-v2, main]
+    branches: [genotype-v2, genotype-v3, main]
   push:
-    branches: [genotype-v2]
+    branches: [genotype-v2, genotype-v3]
   workflow_dispatch:
 
 permissions:

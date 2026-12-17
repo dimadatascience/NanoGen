@@ -8,10 +8,10 @@ name: spec
 
 on:
   pull_request:
-    branches: [genotype-v2, main]
+    branches: [genotype-v2, genotype-v3, main]
     paths: ["docs/genotyping/**"]
   push:
-    branches: [genotype-v2]
+    branches: [genotype-v2, genotype-v3]
     paths: ["docs/genotyping/**"]
   workflow_dispatch:
 

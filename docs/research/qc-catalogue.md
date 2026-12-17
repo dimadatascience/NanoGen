@@ -110,3 +110,31 @@ One row per alignment record × target reached, per patient (v1 counts secondary
 | usable-at-site flag (one definition for both versions) | U3, U8 |
 
 Joined later, not in the dump: short-read UMI per cell × gene (U2, from #108), calls per version (C-metrics), WES CCF (C7).
+
+## Amendment 2026-12-17: target-class key (#116)
+
+The only amendment the freeze anticipates (§1 "Target classes"). Built mechanically from the §1 rule on the HPC, before any metric was computed or any per-target rate looked at, from the canonical BEDs, the per-patient WES tables and the gene list only; no genotype output was read. Key and gene list stay on the HPC (folder `q116_classkey/`, README section "ticket 116").
+
+- **Key file** (T# → target class, T# → variant class, 83 targets of the 8 pool patients): SHA-256 `1f55a033030afcc3641c108db88297f890a86dadc411212c46348b328bc934bf`.
+- **Gene list** (canonical clonal-haematopoiesis epigenetic-regulator class, 3 genes, fixed before any pool target list was read): SHA-256 `bdfc8beb4f0454c74347ffd0051ab7b4bb8a17a32002600ab66b7285de729333`.
+- **Early placement** uses the copy-aware CCF point estimate (the report axis fixed in #101), ≥ 0.9. It is NA for every PALM21E target (non-diploid, multiplicity unknown) and for 3 AML5 targets without a WES call; those targets are not early by CCF.
+- **Documented clinical evidence of clonal haematopoiesis**: none found for any pool patient (the lab sheet holds library and sequencing fields only), so this criterion classes no target.
+- **Variant class**: indel when the BED alt is an insertion/deletion (±seq) or ref and alt differ in length; SNV otherwise.
+
+Class counts (LP = lymphoid-plausible, MR = myeloid-restricted), all targets / the 57 pool targets of #86:
+
+| Patient | Targets | LP (SNV / indel) | MR (SNV / indel) | Pool targets | Pool LP (SNV / indel) | Pool MR (SNV / indel) |
+|---|---|---|---|---|---|---|
+| PALM07E | 5 | 3 (3 / 0) | 2 (2 / 0) | 5 | 3 (3 / 0) | 2 (2 / 0) |
+| PALM08E | 11 | 4 (3 / 1) | 7 (5 / 2) | 6 | 3 (2 / 1) | 3 (1 / 2) |
+| PALM11E | 5 | 1 (0 / 1) | 4 (4 / 0) | 4 | 1 (0 / 1) | 3 (3 / 0) |
+| PALM14E | 7 | 7 (6 / 1) | 0 | 7 | 7 (6 / 1) | 0 |
+| PALM21E | 12 | 1 (1 / 0) | 11 (8 / 3) | 11 | 1 (1 / 0) | 10 (7 / 3) |
+| AML4 | 11 | 7 (7 / 0) | 4 (4 / 0) | 7 | 5 (5 / 0) | 2 (2 / 0) |
+| AML5 | 16 | 8 (6 / 2) | 8 (8 / 0) | 8 | 5 (4 / 1) | 3 (3 / 0) |
+| sAML1 | 16 | 10 (9 / 1) | 6 (6 / 0) | 9 | 6 (5 / 1) | 3 (3 / 0) |
+| **All** | **83** | **41 (35 / 6)** | **42 (37 / 5)** | **57** | **31 (26 / 5)** | **26 (21 / 5)** |
+
+Reasons for LP, all targets: CCF ≥ 0.9 only 38, gene class only 2, both 1, clinical 0.
+
+**Consequence, stated not acted on:** PALM14E (the deep dive) has no myeloid-restricted target, so every metric or reference restricted to myeloid-restricted targets (false-MUT in negative-control cells, the U3 reference, C6, C11, the C12 subset, and the C10 class contrast, which needs ≥ 1 target per class) has no PALM14E stratum of its own. Quantities that pool myeloid-restricted targets across patients are not affected.

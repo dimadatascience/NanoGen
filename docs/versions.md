@@ -1,10 +1,13 @@
-# NanoGen versions: v1 → v2 → v3 → v3-ub
+# NanoGen versions: v1 → v2 → v3 → v3.1 (v3-ub as strict mode)
 
 A technical changelog of NanoGen's UMI consensus and genotyping, written from the code diffs:
 
 - `main` → `origin/genotype-v2`;
 - `genotype-v2` → `genotype-v3` @ `61d8809`;
-- v3-ub, which is not in the code.
+- v3-ub, first a research re-call of v3's outputs;
+- `genotype-v3` @ `61d8809` → `genotype-v3` @ `e657b4f`: release **v3.1**, which puts v3-ub in the code as **strict mode** next to v3 as **relaxed mode** ([§10](#10-v3-ub-formula-re-call-recipe-and-strict-mode-v31)).
+
+"v3" and "v3-ub" remain the names of the two measured rules; "v3.1" is the release that offers both. v4 is reserved for the k_min package ([§17](#17-the-wt-depth-threshold-k_min-decided-split-out-to-v4)).
 
 Issues are cited as provenance only; where an issue and the code disagree, the code wins.
 
@@ -21,14 +24,14 @@ Issues are cited as provenance only; where an issue and the code disagree, the c
 7. [Tolerant indel ALT](#7-tolerant-indel-alt)
 8. [Per-target pooled error and the spec caller](#8-per-target-pooled-error-and-the-spec-caller)
 9. [v3: contamination rate c_s and P_null](#9-v3-contamination-rate-c_s-and-p_null)
-10. [v3-ub: formula and re-call recipe (not in code)](#10-v3-ub-formula-and-re-call-recipe-not-in-code)
+10. [v3-ub: formula, re-call recipe and strict mode (v3.1)](#10-v3-ub-formula-re-call-recipe-and-strict-mode-v31)
 11. [Parameter surface](#11-parameter-surface)
 12. [Output schema](#12-output-schema)
 13. [Tagged-BAM entry point](#13-tagged-bam-entry-point)
 14. [Container, tests and CI](#14-container-tests-and-ci)
 15. [Side changes (prototype, unmerged)](#15-side-changes-prototype-unmerged)
 16. [Known limits per version](#16-known-limits-per-version)
-17. [The WT depth threshold k_min (decided, not in code)](#17-the-wt-depth-threshold-k_min-decided-not-in-code)
+17. [The WT depth threshold k_min (decided, split out to v4)](#17-the-wt-depth-threshold-k_min-decided-split-out-to-v4)
 18. [Provenance: issue → PR → commit](#18-provenance-issue--pr--commit)
 
 ## 1. The versions
@@ -37,14 +40,17 @@ Issues are cited as provenance only; where an issue and the code disagree, the c
 |---|---|---|---|
 | **v1** | `main` | `9fe147a` (pipeline code unchanged up to `abb1808`) | Merged. Rejected for blast calls by the T/B negative-control verdict. |
 | **v2** | `origin/genotype-v2` | `9c233de` | Unmerged. Passed its merge gate on PALM14E. CI green. |
-| **v3** | `genotype-v3` | `61d8809` | Unmerged. Provisional forward setting ("relaxed mode"). No CI run. |
-| **v3-ub** | — | not in code | A re-call of v3's counts. Proposed "strict mode", handed off to a later code ticket. |
+| **v3** | `genotype-v3` | `61d8809` | Unmerged. Provisional setting. In v3.1 it is relaxed mode. No CI run at this SHA. |
+| **v3-ub** | `genotype-v3` (from v3.1) | `e657b4f` (as strict mode) | First a re-call of v3's counts in research scripts; in v3.1 it is strict mode. |
+| **v3.1** | `genotype-v3` | `e657b4f` | Unmerged. `--genotyping_mode relaxed` (v3, default, provisional) or `strict` (v3-ub, opt-in), plus the uninformative-target guard in both modes. CI green. |
 
 - **v2 is a stack of 17 PRs on `main`.** Each one closes one ticket of the [genotype-v2 spec][i24]; see [§18](#18-provenance-issue--pr--commit).
 - **v3 is one commit on v2.** It changes only the caller's null and the GENOTYPING wiring. Grouping, consensus and counts are identical to v2.
-- **v3-ub re-calls v3's counts** with a different null. It has no run of its own and no run-to-run noise relative to v3.
+- **v3-ub re-calls v3's counts** with a different null. As a re-call it had no run of its own and no run-to-run noise relative to v3.
+- **v3.1 is four PRs on v3** ([§18](#18-provenance-issue--pr--commit)): CI on the branch, the mode switch, the uninformative-target guard, and the negative-control checks. Grouping, consensus and counts are unchanged. Relaxed mode's MUT calls equal v3's, and strict mode's equal the scored v3-ub re-call. The one intended deviation from both scored rules: a target with P_null = 1 gives NA calls instead of WT ([§10](#10-v3-ub-formula-re-call-recipe-and-strict-mode-v31)).
+- **The two modes are post hoc.** They were offered after the confirmation scores were seen ([confirmation verdict][doc-verdict], §5). That is not an outcome of the pre-registered rule, whose verdict is rule 4: neither rule is confirmed, and v3 stays the provisional setting.
 
-Specification: [`docs/genotyping/genotyping.tex`][spec-v3] (on `genotype-v3`). It ends with a per-version change summary. `main` has no spec file.
+Specification: [`docs/genotyping/genotyping.tex`][spec-v3] (on `genotype-v3`). It ends with a per-version change summary. Its [v3.1 revision][spec-v31] adds the upper-bound null and the uninformative-target guard to §5. `main` has no spec file.
 
 ## 2. Behaviour per pipeline step
 
@@ -67,7 +73,13 @@ Specification: [`docs/genotyping/genotyping.tex`][spec-v3] (on `genotype-v3`). I
 | **Null MUT probability** | err | P_s | P_null = min(1, P_s + c_s) | min(1, P_s + CPU(n_neg_mut, n_neg_umis)) |
 | **Tail** | `nbinom.cdf(k; m, err)` | `binom.sf(m−1, m+k, P_s)` (the same function) | `binom.sf(m−1, m+k, P_null)` | same, with P_null_ub |
 | **Decision** | MUT p < 0.1; WT p ≥ 0.9, or m = 0 and k ≥ 2 | as v1, plus `m ≥ m_min` for MUT and for the p ≥ 0.9 WT branch | as v2 | as v2 (m_min = 1) |
-| **Outputs** | `<S>.csv`, `genotype.log` | `<S>.csv` (new schema), `<S>_targets.csv`, extended `genotype.log` | + contamination columns and log lines | research tables only |
+| **Outputs** | `<S>.csv`, `genotype.log` | `<S>.csv` (new schema), `<S>_targets.csv`, extended `genotype.log` | + contamination columns and log lines | research tables only (in v3.1 strict mode: the v3.1 outputs) |
+
+**v3.1** behaves as v3 in relaxed mode and as v3-ub in strict mode in every row above, with three changes:
+
+- **Null MUT probability:** chosen per run by `--genotyping_mode`.
+- **Decision:** a target with P_null = 1 is uninformative, and every cell there is NA (v3 and v3-ub called its cells with m = 0 and k ≥ 2, or m ≥ m_min, WT).
+- **Outputs:** `c_ub`, `mode` and `null_status` in `<S>_targets.csv`, and new `genotype.log` lines ([§12](#12-output-schema)).
 
 ## 3. UMI grouping
 
@@ -274,9 +286,9 @@ For each target t, over the negative-control cells 𝒩:
 
 **Confirmation on the 8-patient pool** ([confirmation verdict][doc-verdict]): v3 fails the pooled calibration (O/E 1.66, p 0.0002) and passes the per-target precision gate (max FDR 0.17). The excess concentrates at **thin nulls**, where few negative UMIs put c_s near 0 but the held-out negatives still read MUT. v3 stays provisional, as the **relaxed mode**.
 
-## 10. v3-ub: formula and re-call recipe (not in code)
+## 10. v3-ub: formula, re-call recipe and strict mode (v3.1)
 
-> **Not in code.** No branch implements v3-ub. It exists as a re-call of v3's outputs in research scripts. Exposing it as a "strict mode" switch is a later code ticket (the [confirmation verdict][doc-verdict], §5).
+> **In code from v3.1, as strict mode.** v3-ub was first a re-call of v3's outputs in research scripts (the recipe below). Release v3.1 (`genotype-v3` @ `e657b4f`) implements it as `--genotyping_mode strict`, from the [spec: relaxed/strict genotyping mode switch][i138]. Relaxed mode (the default) is v3. The two modes were offered post hoc ([confirmation verdict][doc-verdict], §5); the pre-registered verdict is rule 4, and v3 stays the provisional setting.
 
 **Formula** ([confirmation pre-registration][doc-prereg], §3). For each target, from the v3 run's `<S>_targets.csv` with x = `n_neg_mut` and n = `n_neg_umis` (all negatives):
 
@@ -314,6 +326,16 @@ calls["p_ub"], calls["genotype_ub"] = call(calls["MUT"].values, calls["WT"].valu
 - **The verdict is pre-registered rule 4: neither contender is confirmed.** The post-hoc handoff offers v3-ub as an opt-in strict mode.
 - **v3-ub was chosen in-sample** on PALM09E T3 ([exploratory sweep][doc-sweep]).
 - **Per-patient MUT calls, v3 → v3-ub, all rows:** PALM14E 977 → 688, AML5 620 → 434, sAML1 595 → 366. WT calls change by at most +25.
+- **The combined 10.7 % loss** (main arm plus the §9 supplementary arm) is supplementary only. Strict mode's stated cost is 11.2 %.
+
+**In code (v3.1).** Code: [`genotyping.py` @ `e657b4f`][v31-gt] (`contamination_upper_bound`, `target_contamination`, `check_negative_cells`, `mode_warnings`, `call_targets`), [`lib/WorkflowMain.groovy`][v31-wm] and [`modules/genotyping.nf`][v31-gtnf].
+
+- **The bound** is `contamination_upper_bound(n_neg_mut, n_neg_umis)`, named c_ub in the outputs and the glossary (CPU above). Its confidence level is the module constant `UB_CONFIDENCE` = 0.95, not a parameter, so strict mode stays the rule that was scored.
+- **One switch, one mode per run.** `target_contamination` always computes both c_s and c_ub and sets P_null = min(1, P_s + c_s) in relaxed mode or min(1, P_s + c_ub) in strict mode. `call()` and the decision rule are unchanged. The pipeline never emits both modes' calls.
+- **Relaxed = v3, strict = the re-call above.** Wherever P_null < 1, relaxed mode's calls are byte-identical to v3 @ `61d8809`, and strict mode's MUT calls equal this re-call on the same counts (unit tests).
+- **The uninformative-target guard, both modes.** A target with P_null = 1 is uninformative: every cell there is NA, including cells with m = 0 and k ≥ 2. This is the one intended deviation from the scored rules, which called those cells WT. MUT calls are unaffected, so the guarantees hold. The verdict's "+25 WT calls at most" from v3 to v3-ub were at the targets this guard now makes NA. `null_status` records why the null is 1: `all_negatives_mut` (x = n > 0, both modes), `no_negatives` (n = 0; relaxed mode then has P_null = P_s and stays informative) or `ok`.
+- **Negative-control checks.** Strict mode without `--negative_cells` fails at start-up, before any process runs. A sample whose listed negative-control cells match none of its cells is an error in strict mode and a warning in relaxed mode (c_s = 0 at every target). Strict mode with `min_mut_umis` > 1 warns: that combination was never measured.
+- **HPC acceptance is still open** ([HPC acceptance run: both genotyping modes reproduce the scored calls][i145]): the per-patient MUT counts above, reproduced by the pipeline in strict mode, and v3's in relaxed mode.
 
 ## 11. Parameter surface
 
@@ -338,12 +360,14 @@ Source of truth from v2 on: [`nextflow_schema.json`][v3-schema], validated befor
 | `baseline_error` | 1e-4, per-cell floor | **renamed** → `error_floor` | = | — | warns, value ignored |
 | `error_floor` | — | 1e-4, in (0, 1), per-target floor | = | ε | |
 | `min_mut_umis` | — | **new**: 1 (≥ 1) | = | m_min | 2 = sensitivity check against single-UMI calls |
+| `genotyping_mode` | — | — | **new in v3.1**: `relaxed` (default) or `strict`, an enum | P_null | §10. Strict needs `negative_cells` (start-up error without it) and warns with `min_mut_umis` > 1 |
 | `blaze_expect_cells`, `blaze_edit_distance` | 5000, 1 | hidden, same defaults | = | — | |
 | `container` | — (per-process `acox1/scmseq:1.0`) | **new, hidden**: pinned digest | = | — | §14 |
 | `validate_params` | `false` | **`true`** | = | — | |
 
 - **Retired parameters still run.** `WorkflowMain.warnRetiredParams` logs a migration message for each one (in any of its spellings: `a_b`, `a-b`, `aB`), and its value is ignored. So `--baseline_error 1e-3` on v2 runs with ε = 1e-4.
-- **Constants that are not parameters:** k = 1 (`INDEL_K`), the 0.1 / 0.9 call thresholds, the error channels d (2 SNV, 1 indel), and the WT depth threshold k ≥ 2 ([§17](#17-the-wt-depth-threshold-k_min-decided-not-in-code)).
+- **Constants that are not parameters:** k = 1 (`INDEL_K`), the 0.1 / 0.9 call thresholds, the error channels d (2 SNV, 1 indel), the WT depth threshold k ≥ 2 ([§17](#17-the-wt-depth-threshold-k_min-decided-split-out-to-v4)), and, from v3.1, strict mode's confidence level 0.95 (`UB_CONFIDENCE`).
+- **The v3 column also stands for v3.1,** apart from the `genotyping_mode` row.
 - **Prototype parameters** are not on any merged or version branch: `known_bc` (a samplesheet column) and `indel_window` ([§15](#15-side-changes-prototype-unmerged)).
 
 ## 12. Output schema
@@ -370,6 +394,8 @@ Commits `ce7b398` ([Output contract: OTH rename, target_id and clean `<sample>.c
 
 v2 column order: `cell, target_id, gene, type, WT, MUT, OTH, P_s, p, genotype, het_detect_lb`. v3 inserts `c_s, P_null` after `P_s` and appends `negative_control`.
 
+**v3.1:** the columns are unchanged. `P_null` holds the null actually used, P_s + c_s (relaxed) or P_s + c_ub (strict), so `p` can be recomputed from the row. At an uninformative target (P_null = 1) `genotype` is empty (NA) in every cell.
+
 ### `<sample>_targets.csv`: one row per target (new in v2)
 
 | Group | Columns | Version |
@@ -377,6 +403,7 @@ v2 column order: `cell, target_id, gene, type, WT, MUT, OTH, P_s, p, genotype, h
 | Identity | `target_id`, `gene`, `type` | v2 |
 | Error | `N`, `w`, `d`, `q_hat`, `eps`, `P_s`, `floor_applied` | v2 |
 | Contamination | `n_neg_cells`, `n_neg_umis`, `n_neg_mut`, `c_s`, `P_null` | **v3** (after `floor_applied`) |
+| | `c_ub` (between `c_s` and `P_null`), `mode`, `null_status` (after `P_null`) | **v3.1**: the same column set in both modes. `P_null` is the null of the run's mode; `null_status` ∈ {`ok`, `no_negatives`, `all_negatives_mut`} |
 | Limitations | `min_base_qual`, `wt_reads`, `wt_altlike_reads`, `wt_altlike_frac` (these three: indel only, NaN at SNVs), `mixed_discarded`, `subnmin_umis`, `subnmin_reads` | v2 |
 | Call counts | `n_MUT`, `n_WT`, `n_undet`, `n_MUT_single_umi` | v2 |
 | | `n_MUT_neg`, `one_umi_mut_frac_neg`, `one_umi_mut_frac_other` | **v3** |
@@ -395,13 +422,14 @@ Definitions are in the [v3 README][v3-readme], "Output Structure".
   - v1 has 5 lines: cells, UMIs, median UMIs per cell, median genes per cell, fraction of cells with UMIs.
   - v2 adds 12 lines: call totals, m = 1 MUT calls and their fraction, WT calls at k = 2 / 3 / ≥ 4, median and minimum `het_detect_lb`, the targets at the floor, and `min_mut_umis`.
   - v3 adds 3 lines: negative-control cell count, the targets with c_s > 0 and their c_s, and the MUT calls in negatives.
+  - v3.1 opens the log with `Genotyping mode: <mode>`, then any `Warning: …` lines (zero matched negative-control cells in relaxed mode; strict mode with `min_mut_umis` > 1), then, with `--negative_cells`, `Negative-control cells with counts: M of L listed for sample S`. The contamination block adds `Uninformative targets (P_null = 1): n of N: …`, listing each target with its `null_status`.
 - **`target.log`, `blaze.log`:** unchanged. `blaze.log` is not written with `--input_type tagged_bam`.
 
 **Not in any version's output:** UMI sequences and cluster membership. v1 deletes its grouping intermediates inside the task, and v2/v3 delete `grouped.bam`.
 
 ### v3-ub (research tables only)
 
-The v3 per-cell table plus `P_null_ub`, `p_ub` and `genotype_ub`, joined on (`cell`, `target_id`) ([§10](#10-v3-ub-formula-and-re-call-recipe-not-in-code)).
+The v3 per-cell table plus `P_null_ub`, `p_ub` and `genotype_ub`, joined on (`cell`, `target_id`) ([§10](#10-v3-ub-formula-re-call-recipe-and-strict-mode-v31)). From v3.1 a strict-mode run writes the standard outputs instead, with `mode` = `strict`.
 
 ## 13. Tagged-BAM entry point
 
@@ -501,7 +529,7 @@ Both are documented here because the v3-era runs used their effects. Neither is 
 - **Miscalibrated in negatives by 6–400×** ([negative-control scoring][doc-negctl]). `min_mut_umis` = 2 calibrates only by abstaining.
 - **Within-molecule mixing of 5–13 % at het targets** (chimeras / template switching) is below f_min and goes uncorrected ([UMI measurement][doc-umi-meas], 4b).
 - **Indel blind spots.** Position-shifted indels stay off the per-site line (§7, §15). Weak indel signal that sits in mixed UMIs can't be called by any per-UMI majority rule ([PALM09E indel MUT loss][i70]).
-- **WT on k = 2.** A cell is called WT on m = 0 and k ≥ 2, so `het_detect_lb` can be 0.75. k_min = 3 is decided but not in code ([§17](#17-the-wt-depth-threshold-k_min-decided-not-in-code)).
+- **WT on k = 2.** A cell is called WT on m = 0 and k ≥ 2, so `het_detect_lb` can be 0.75. k_min = 3 is decided but not in code ([§17](#17-the-wt-depth-threshold-k_min-decided-split-out-to-v4)).
 - **Run-to-run noise.** Identical FASTQ runs differ in about 40 calls. Use the tagged-BAM entry to compare.
 
 ### v3
@@ -511,18 +539,34 @@ Both are documented here because the v3-era runs used their effects. Neither is 
 - **Thin nulls.** A c_s near 0 from few negative UMIs is a weak estimate. Pooled O/E is 1.66: more false MUT calls in non-tumour cells than the model expects, concentrated at thin nulls.
 - **Validated use only:** per-target clone fractions from high-prevalence clonal calls. Not multi-target "any MUT" labels, and not low-burden/MRD questions ([Verdict: which genotyping version to use for blast calls][i69]).
 - **Per-target calibration is not confirmable** on the census, and a single-site miss of PALM09E T3's size (O/E ≈ 1.7) can't be ruled out.
-- **Silent barcode mismatches.** `--negative_cells` is matched on exact `cell` strings. A list in another barcode format (e.g. with a `-1` suffix) matches no cell: c_s = 0, logged only as "Negative-control cells: 0". The same happens when the CSV's `sample` values don't exactly match the samplesheet's sample name.
-- **When P_null = 1, every cell with m ≥ m_min is called WT.** This happens when every negative UMI at a target is MUT (c_s = 1): `call` gives p = 1 ≥ 0.9.
-- **Never run in CI** (§14).
+- **Silent barcode mismatches.** `--negative_cells` is matched on exact `cell` strings. A list in another barcode format (e.g. with a `-1` suffix) matches no cell: c_s = 0, logged only as "Negative-control cells: 0". The same happens when the CSV's `sample` values don't exactly match the samplesheet's sample name. *Closed in v3.1:* a warning in relaxed mode, an error in strict mode.
+- **When P_null = 1, every cell with m ≥ m_min is called WT.** This happens when every negative UMI at a target is MUT (c_s = 1): `call` gives p = 1 ≥ 0.9. *Closed in v3.1:* those cells are NA.
+- **Never run in CI** (§14). *Closed in v3.1:* CI runs on `genotype-v3`.
+- **WES correction.** The verdict's §3 says "PALM07E and PALM21E have no WES". That is wrong for both: PALM07E has WES and forms the §9 supplementary arm (2 loci in 1 patient), and PALM21E has WES but no copy-neutral target, so it has no clonal set ([confirmation verdict][doc-verdict], §7; [Score the §9 supplementary arm for PALM07E T1/T3][i133]).
 
 ### v3-ub
 
-- **Not in code** (§10).
+- **In code from v3.1 as strict mode** (§10).
 - **Over-corrects** (O/E 0.63) and loses 11.2 % of gated tumour calls (about 27 % at PALM14E and AML5).
 - **Chosen in-sample** on PALM09E T3.
-- **Targets without negatives are silenced.** With n_neg_umis = 0 (or x = n), CPU = 1, so P_null_ub = 1. No MUT call is possible at that target, and every covered cell with m ≥ 1 or k ≥ 2 is called WT.
+- **Targets without negatives are silenced.** With n_neg_umis = 0 (or x = n), CPU = 1, so P_null_ub = 1. No MUT call is possible at that target, and every covered cell with m ≥ 1 or k ≥ 2 is called WT. *Closed in v3.1:* those cells are NA, and the target is reported as uninformative.
 
-## 17. The WT depth threshold k_min (decided, not in code)
+### v3.1
+
+**The P_null = 1 hole is closed.** A target whose null reaches 1 is uninformative in both modes: its cells are NA, never WT, its `null_status` says why, and the log lists it. These limits remain, worded as scored ([confirmation verdict][doc-verdict], §3 and §5):
+
+- **The modes are post hoc.** The pre-registered verdict is rule 4: neither mode is confirmed, and relaxed mode stays the provisional setting. There is no rule for choosing a mode.
+- **Relaxed mode (v3):** the null is under-estimated ≈ 1.66× on average (pooled O/E 1.66, p 0.0002; leave-one-patient-out 1.52–1.85). Weak-null pass at PALM14E {T3–T5}: precision there holds only under the point-estimate null.
+- **Strict mode (v3-ub):** over-corrects (O/E 0.63). It costs **11.2 %** of gated tumour calls (≈ 27 % at PALM14E and AML5, up to 79 % at single thin-null targets), and −22 % tumour calls and 7 targets silenced outside the gated set. It silences more where negatives are sparse: c_ub grows as n_neg_umis shrinks, and a target with no negative UMIs is uninformative.
+- **Precision scope, both modes:** 8 loci in 4 patients, plus the §9 supplementary arm of 2 loci in 1 patient (PALM07E). See the WES correction under v3.
+- **Per-target calibration** is not confirmable on this census.
+- **The blind spot,** verbatim: "On this census, neither the pooled test nor the site screen can rule out a single-site miss the size of PALM09E T3's (O/E ≈ 1.7). A pooled pass therefore means 'no average miss ≥ 1.5× and no gross site miss on well-covered targets', **not** 'no T3-like site misses'."
+- **No guarantee at flagged-type targets.** The outlier flag excluded 20 of 57 pool targets, including all of sAML1's tumour-evaluable targets; the tumour-side claim doesn't reach sAML1.
+- **Validated use only:** per-target clone fractions from high-prevalence clonal calls. Not multi-target "any MUT" labels, and not low-burden/MRD questions.
+- **Held-out vs production.** Calibration was measured on a held-out split of the negative-control cells, while precision and loss were measured in-sample. A production run estimates c_s and c_ub from all negative-control cells, so its `n_MUT_neg` is an in-sample count, not a calibration test.
+- **Not yet confirmed on HPC** ([HPC acceptance run: both genotyping modes reproduce the scored calls][i145]).
+
+## 17. The WT depth threshold k_min (decided, split out to v4)
 
 Every version calls a cell WT on **m = 0 and k ≥ 2**. The constant is hard-coded (`wt >= 2` in v1, `(mut == 0) & (wt >= 2)` in v2/v3), and there is no parameter for it. v2/v3 also call WT on m ≥ m_min and p ≥ 0.9 (§8).
 
@@ -566,14 +610,19 @@ At m = 0 this reduces to the k_min rule. No m/n cap is used.
 
 **Disclosure.** The driving dev saw three of the decision inputs (D3–D5) before the rule was fixed. They did not see D2 or the per-target allelic fractions. The mechanical rule removed discretion after unsealing.
 
-### Not in code: the handoff
+### Not in code: split out of the v3.1 handoff into a future v4 spec
 
-No version implements this. These changes go to the `/to-spec` handoff opened by the [confirmation verdict][i90], together with the relaxed/strict mode switch:
+No version implements this, v3.1 included. The [confirmation verdict][i90] opened one `/to-spec` handoff for these changes and the relaxed/strict mode switch. The [spec: relaxed/strict genotyping mode switch][i138] **split the k_min package out**: v3.1 ships the mode switch, and the package below becomes a follow-on spec, release **v4**.
+
+- **Why split it.** The a_ref guard (item 4) would turn gated loci to NA: a gated indel locus whose c_s ≈ 0.106 exceeds the indel a_ref of 0.102, and strict mode's thin-null loci. The guarantees and costs stated for the two modes would then no longer describe the shipped code.
+- **Decisions still open for v4:** which a_ref applies per variant class, and the conflict between "set per variant class" and "one value everywhere".
+
+The package:
 
 1. **k_min = 3 as the default in both modes**, replacing the hard-coded 2. It should be a parameter.
 2. **The clause replaced by the het-exclusion test** above.
 3. **`het_detect_lb` → (1 − a_ref)^k**, replacing 1 − 0.5^k (§8).
-4. **A target-level P_null guard.** A target with P_null ≥ a_ref is uninformative, and all its cells are NA. This closes the P_null = 1 hole in v3 and v3-ub (§16).
+4. **A target-level P_null guard.** A target with P_null ≥ a_ref is uninformative, and all its cells are NA. v3.1 already closes the narrower P_null = 1 hole in both modes (§10, §16); this guard would widen it.
 5. **A spec revision of `genotyping.tex`** (see below).
 
 The biology reviewer also suggested a dropout-corrected clone-fraction estimate (a mixture over the distribution of k). It is noted, not decided.
@@ -585,9 +634,9 @@ The spec lives on the v2/v3 branches only ([`docs/genotyping/genotyping.tex` @ `
 - **§4, decision rule:** "WT: m = 0 and k ≥ 2, or p ≥ 0.9". The Undetermined class lists "m = 0 with k < 2".
 - **§4, the reduced rule:** "WT if no mutated UMI and at least two WT UMIs".
 - **§4 limitations, WT sensitivity:** reports 1 − 0.5^k as the het-detection lower bound, which ignores allelic imbalance.
-- **A pre-existing mismatch.** The spec's "or p ≥ 0.9" carries no m ≥ m_min condition, but the code does (`enough_mut & (p >= WT_P_MIN)`). Taken literally, the spec calls a cell WT at m = 0 and k = 1 (p = 1), which contradicts its own Undetermined line. The revision should state the m ≥ 1 condition of the het-exclusion test explicitly.
+- **A pre-existing mismatch.** The spec's "or p ≥ 0.9" carries no m ≥ m_min condition, but the code does (`enough_mut & (p >= WT_P_MIN)`). Taken literally, the spec calls a cell WT at m = 0 and k = 1 (p = 1), which contradicts its own Undetermined line. The revision should state the m ≥ 1 condition of the het-exclusion test explicitly. *Fixed in the v3.1 spec,* which states m ≥ m_min on the p ≥ 0.9 clause and renames the Undetermined class NA.
 
-The revision is not written here. It belongs to the same handoff.
+The k_min revision is not written here. It belongs to the v4 spec.
 
 ## 18. Provenance: issue → PR → commit
 
@@ -626,7 +675,17 @@ v2 PRs merged into `genotype-v2`, in merge order:
 **After v2:**
 
 - **v3:** `61d8809`, from the map [T/B negative controls vs blast calls][i60] and its verdict [Verdict: which genotyping version to use for blast calls][i69].
-- **v3-ub:** defined in [Pre-register the confirmation pass bar][i78], scored in [Score v3 vs v3-ub against the confirmation pre-registration][i89], ruled on in [Verdict: does genotype-v3 hold, or does v3-ub replace it?][i90], and materialised in [Materialise per-cell v3-ub calls][i94].
+- **v3-ub:** defined in [Pre-register the confirmation pass bar][i78], scored in [Score v3 vs v3-ub against the confirmation pre-registration][i89], ruled on in [Verdict: does genotype-v3 hold, or does v3-ub replace it?][i90], and materialised in [Materialise per-cell v3-ub calls][i94]. The §9 supplementary arm was scored in [Score the §9 supplementary arm for PALM07E T1/T3][i133].
+- **v3.1:** `e657b4f` on `genotype-v3`, from the [spec: relaxed/strict genotyping mode switch][i138]. PRs merged into `genotype-v3`, in merge order:
+
+| Change | Issue | PR | Merge commit |
+|---|---|---|---|
+| CI on the branch | [Run CI on the genotype-v3 branch][i139] | #146 | `77098ab` |
+| Mode switch | [Strict mode end to end: --genotyping_mode relaxed\|strict][i141] | #154 | `fa2ccce` |
+| Uninformative-target guard | [Uninformative-target guard: P_null = 1 gives NA, in both modes][i142] | #155 | `4cbd9d9` |
+| Negative-control checks | [Negative-control checks and warnings for the genotyping modes][i143] | #160 | `e657b4f` |
+
+  The domain language and ADR 0001 landed on `main` ([Domain language: canonical CONTEXT.md and ADR 0001 for the genotyping modes][i140], #148). The user-facing docs are [User-facing docs for the two genotyping modes (README, versions.md, genotyping.tex)][i144]; HPC acceptance is [HPC acceptance run: both genotyping modes reproduce the scored calls][i145].
 - **Prototypes:** [Cell barcodes: short-read known list instead of BLAZE whitelisting][i82] (`aa30310`) and [Build position-tolerant indel matching on a prototype branch][i75] (`c77e147`).
 
 <!-- links: code at the version SHAs -->
@@ -643,6 +702,10 @@ v2 PRs merged into `genotype-v2`, in merge order:
 [v3-schema]: https://github.com/dimadatascience/NanoGen/blob/61d8809/nextflow_schema.json
 [v3-readme]: https://github.com/dimadatascience/NanoGen/blob/61d8809/README.md
 [spec-v3]: https://github.com/dimadatascience/NanoGen/blob/61d8809/docs/genotyping/genotyping.tex
+[spec-v31]: https://github.com/dimadatascience/NanoGen/blob/genotype-v3/docs/genotyping/genotyping.tex
+[v31-gt]: https://github.com/dimadatascience/NanoGen/blob/e657b4f/bin/long_reads/genotyping.py
+[v31-wm]: https://github.com/dimadatascience/NanoGen/blob/e657b4f/lib/WorkflowMain.groovy
+[v31-gtnf]: https://github.com/dimadatascience/NanoGen/blob/e657b4f/subworkflows/long_reads/modules/genotyping.nf
 
 <!-- links: research documents -->
 [doc-umi-meas]: https://github.com/dimadatascience/NanoGen/blob/9c233de/docs/research/umi-measurement.md
@@ -694,6 +757,15 @@ v2 PRs merged into `genotype-v2`, in merge order:
 [i90]: https://github.com/dimadatascience/NanoGen/issues/90
 [i91]: https://github.com/dimadatascience/NanoGen/issues/91
 [i94]: https://github.com/dimadatascience/NanoGen/issues/94
+[i133]: https://github.com/dimadatascience/NanoGen/issues/133
+[i138]: https://github.com/dimadatascience/NanoGen/issues/138
+[i139]: https://github.com/dimadatascience/NanoGen/issues/139
+[i140]: https://github.com/dimadatascience/NanoGen/issues/140
+[i141]: https://github.com/dimadatascience/NanoGen/issues/141
+[i142]: https://github.com/dimadatascience/NanoGen/issues/142
+[i143]: https://github.com/dimadatascience/NanoGen/issues/143
+[i144]: https://github.com/dimadatascience/NanoGen/issues/144
+[i145]: https://github.com/dimadatascience/NanoGen/issues/145
 [i114]: https://github.com/dimadatascience/NanoGen/issues/114
 [i114-prereg]: https://github.com/dimadatascience/NanoGen/issues/114#issuecomment-7816432937
 [i114-res]: https://github.com/dimadatascience/NanoGen/issues/114#issuecomment-7816536836

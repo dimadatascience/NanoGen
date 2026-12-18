@@ -72,9 +72,17 @@ _Avoid_: background similarity, random baseline
 The independent molecule identity given by the 10x short-read UMIs of the same cell and gene, against which long-read molecule grouping is checked.
 _Avoid_: ground truth (the short-read UMIs have their own errors)
 
+**Headline metric**:
+A quality-control metric whose alarm counts toward a QC flag, fixed when the catalogue was frozen. Other metrics are **supporting** (shown, not counted) or **exploratory** (no alarm). A headline metric keeps that role whatever its result.
+_Avoid_: key metric, primary endpoint
+
+**QC alarm**:
+A headline metric's pre-stated threshold crossed in one patient × stratum: the estimate's confidence interval lies wholly past the threshold, which is set against a reference with a margin. A patient where the metric lacks the data to be tested is *not evaluable* for it.
+_Avoid_: failure, QC flag (a flag counts alarms across patients)
+
 **QC flag**:
-A pre-registered alarm on a quality-control metric that fired: a prompt to investigate, not a verdict and not a pass bar.
-_Avoid_: failure
+A QC alarm that fired in at least 2 evaluable patients, or in PALM14E alone. It is reported as fired / evaluable patients: a prompt to investigate, not a verdict and not a pass bar. Flags are never summed or ranked.
+_Avoid_: failure, red flag
 
 ### Negative controls
 

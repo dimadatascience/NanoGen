@@ -8,13 +8,13 @@
 
 \title{Genotyping SCM-seq}
 \author{Yinxiu Zhan}
-\date{February 2024 \\ \small Revised September 2026; amended October 2026 for NanoGen genotype-v2 and November 2026 for genotype-v3}
+\date{February 2024 \\ \small Revised September 2026; amended October 2026 for NanoGen genotype-v2 November 2026 for genotype-v3 and December 2026 for genotype-v3.1}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-\noindent\textbf{Context}: SCM-seq protocol: targeted enrichment of cDNA from PCR-amplified 10x scRNA-seq libraries, sequenced with Oxford Nanopore long reads. The goal is to assess the mutation status of single cells at specific genomic positions (targets). This revision rewrites the error model without the heterozygosity assumption, replaces the negative binomial with the equivalent binomial formulation, fixes the summation index of the tail probability, aligns the thresholds with the NanoGen implementation, and documents the known limitations of the current calling rule. The October 2026 amendment states the UMI grouping rule, the treatment of indel targets and the reported limitation quantities implemented by NanoGen genotype-v2. The November 2026 amendment (genotype-v3) adds contamination to the null hypothesis of the caller, estimated from negative-control cells, and the one-UMI test.
+\noindent\textbf{Context}: SCM-seq protocol: targeted enrichment of cDNA from PCR-amplified 10x scRNA-seq libraries, sequenced with Oxford Nanopore long reads. The goal is to assess the mutation status of single cells at specific genomic positions (targets). This revision rewrites the error model without the heterozygosity assumption, replaces the negative binomial with the equivalent binomial formulation, fixes the summation index of the tail probability, aligns the thresholds with the NanoGen implementation, and documents the known limitations of the current calling rule. The October 2026 amendment states the UMI grouping rule, the treatment of indel targets and the reported limitation quantities implemented by NanoGen genotype-v2. The November 2026 amendment (genotype-v3) adds contamination to the null hypothesis of the caller, estimated from negative-control cells, and the one-UMI test. The December 2026 amendment (genotype-v3.1) adds two genotyping modes, which differ only in the contamination term of the null (the point estimate $c_i$, or its one-sided 95\% upper bound), and makes a target whose null reaches 1 uninformative, with NA calls instead of WT.
 \end{abstract}
 
 \section{UMI consensus}
@@ -83,9 +83,9 @@ No minimum $N_i$ is required: the floor only raises $P_{s,i}$, so low coverage c
 
 For a cell at target $i$, let $m$ be the number of MUT UMIs, $k$ the number of WT UMIs and $N=m+k$. Under the null hypothesis that the cell is WT, every mutated UMI is due to experimental error or to contamination (Section~\ref{sec:contamination}), and since $N$ is fixed by the observation,
 \begin{equation}
-m \sim \text{Binomial}(N, P^{0}_{i}), \qquad P^{0}_{i} = \min(P_{s,i} + c_i,\ 1),
+m \sim \text{Binomial}(N, P^{0}_{i}), \qquad P^{0}_{i} = \min(P_{s,i} + \gamma_i,\ 1),
 \end{equation}
-where $c_i$ is the contamination rate of the target ($c_i = 0$ without negative-control cells, which recovers the genotype-v2 null $P^{0}_i = P_{s,i}$). The probability of observing at least $m$ mutated UMIs by chance is the upper tail
+where $\gamma_i$ is the contamination term of the target: its contamination rate $c_i$ in relaxed mode, or the upper bound $c^{\mathrm{ub}}_i$ on it in strict mode (Section~\ref{sec:contamination}). In relaxed mode without negative-control cells $\gamma_i = c_i = 0$, which recovers the genotype-v2 null $P^{0}_i = P_{s,i}$. The probability of observing at least $m$ mutated UMIs by chance is the upper tail
 \begin{equation}
 p = P(X \geq m) = 1 - \sum_{j=0}^{m-1} \binom{N}{j} (P^{0}_{i})^{\,j} (1-P^{0}_{i})^{N-j}.
 \end{equation}
@@ -100,10 +100,10 @@ P_{\mathrm{NB}}(K \leq k;\ m, P_s) = P_{\mathrm{Bin}}(X \geq m;\ m+k, P_s),
 Let $m_{\min}$ be the minimum number of MUT UMIs required for a MUT call ($m_{\min}=1$ by default).
 \begin{itemize}
 \item \textbf{MUT}: $m \geq m_{\min}$ and $p < 0.1$.
-\item \textbf{WT}: $m = 0$ and $k \geq 2$, or $p \geq 0.9$.
-\item \textbf{Undetermined}: all other cells, including $N=0$, $m=0$ with $k<2$, $0 < m < m_{\min}$, and $0.1 \leq p < 0.9$.
+\item \textbf{WT}: $m = 0$ and $k \geq 2$, or $m \geq m_{\min}$ and $p \geq 0.9$.
+\item \textbf{NA}: all other cells, including $N=0$, $m=0$ with $k<2$, $0 < m < m_{\min}$, and $0.1 \leq p < 0.9$.
 \end{itemize}
-The thresholds (0.1 and 0.9) are those used in the NanoGen implementation; the original version stated 0.05 and 0.95. At the default $m_{\min}=1$ the rule is unchanged from the September 2026 version.
+A target with $P^{0}_i = 1$ is \emph{uninformative}: every cell there is NA, whatever $m$ and $k$ (Section~\ref{sec:uninformative}). The thresholds (0.1 and 0.9) are those used in the NanoGen implementation; the original version stated 0.05 and 0.95. At the default $m_{\min}=1$ the rule is unchanged from the September 2026 version. The condition $m \geq m_{\min}$ on the second WT clause was always in the implementation; it is now stated, so that the clause cannot call a cell with $m = 0$ and $k = 1$ (where $p = 1$) WT. The class formerly named ``undetermined'' is called NA from this version on.
 
 \section{Behaviour and limitations of the current rule}
 
@@ -119,7 +119,7 @@ $m$ & $k$ & $p$ ($P_s=10^{-4}$) & call \\
 1 & 10   & 0.0011 & MUT \\
 1 & 100  & 0.010  & MUT \\
 1 & 1000 & 0.095  & MUT \\
-1 & 5000 & 0.39   & undetermined \\
+1 & 5000 & 0.39   & NA \\
 \bottomrule
 \end{tabular}
 \caption{Upper-tail probability for a single mutated UMI at the baseline error ($m_{\min}=1$).}
@@ -142,7 +142,7 @@ The error $P_{s,i}$ is estimated from third-allele UMIs and in practice sits at 
 \begin{equation}
 c_i = \frac{\sum_{\text{cells} \in \mathcal{N}} m}{\sum_{\text{cells} \in \mathcal{N}} (m + k)},
 \end{equation}
-is the probability that a UMI of a cell without the mutation reads MUT by contamination, and the null of Section~\ref{sec:genotyping} uses $P^{0}_i = \min(P_{s,i} + c_i, 1)$. When $\mathcal{N}$ is empty, or has no labelled UMI at the target, $c_i = 0$. A $c_i$ of zero obtained from few negative UMIs is a weak estimate and not evidence of no contamination; the number of negative-control cells and UMIs is reported with it.
+is the probability that a UMI of a cell without the mutation reads MUT by contamination, and the null of Section~\ref{sec:genotyping} in relaxed mode uses $P^{0}_i = \min(P_{s,i} + c_i, 1)$. When $\mathcal{N}$ is empty, or has no labelled UMI at the target, $c_i = 0$. A $c_i$ of zero obtained from few negative UMIs is a weak estimate and not evidence of no contamination; the number of negative-control cells and UMIs is reported with it.
 
 \paragraph{Behaviour.} The rule is unchanged, but $p$ now depends on $k$ through $c_i$ at the scale of the contamination, not of the sequencing error. Table~\ref{tab:p-c} shows the consequence for a single MUT UMI at $c_i = 0.03$: it is accepted in a cell with few WT UMIs and rejected in a cell with many, which is the behaviour a cell-type-specific threshold was meant to approximate, obtained without any cell-type input to the caller. Negative-control cells are themselves called like every other cell; the MUT calls left among them count the contamination that still passes.
 
@@ -154,8 +154,8 @@ $m$ & $k$ & $p$ ($P^{0}=0.0301$) & call \\
 \midrule
 1 & 0  & 0.030 & MUT \\
 1 & 2  & 0.088 & MUT \\
-1 & 3  & 0.115 & undetermined \\
-1 & 10 & 0.285 & undetermined \\
+1 & 3  & 0.115 & NA \\
+1 & 10 & 0.285 & NA \\
 2 & 0  & 0.0009 & MUT \\
 \bottomrule
 \end{tabular}
@@ -165,12 +165,49 @@ $m$ & $k$ & $p$ ($P^{0}=0.0301$) & call \\
 
 \paragraph{The one-UMI test.} Whether a single MUT UMI carries information at a target can be read before any call is made. Among the cells with exactly one labelled WT or MUT UMI at the target, the fraction whose UMI is MUT is $c_i$ in the negative-control cells and approximately $\pi f + (1-\pi) c_i$ in the others, with $\pi$ the fraction of mutated cells and $f$ their allelic fraction. Where the second is well above the first, single-UMI calls separate mutated cells from contamination; where the two are close, they do not, whatever the threshold, and the mutated-cell fraction is still identifiable at the population level by solving for $\pi$. Both fractions are reported per target.
 
+\subsection*{Genotyping modes (genotype-v3.1)}
+\label{sec:modes}
+
+The genotyping mode chooses the contamination term $\gamma_i$ of the null for a whole run. Both modes use the same counts, the same binomial tail and the same decision rule.
+\begin{itemize}
+\item \textbf{Relaxed mode} (the default) uses the point-estimate null, $\gamma_i = c_i$: $P^{0}_i = \min(P_{s,i} + c_i, 1)$. It is the genotype-v3 rule.
+\item \textbf{Strict mode} (opt-in) uses the upper-bound null, $\gamma_i = c^{\mathrm{ub}}_i$: $P^{0}_i = \min(P_{s,i} + c^{\mathrm{ub}}_i, 1)$, with $c^{\mathrm{ub}}_i$ the one-sided 95\% Clopper--Pearson upper bound on the contamination rate. With $x_i = \sum_{\mathcal{N}} m$ MUT UMIs among $n_i = \sum_{\mathcal{N}} (m+k)$ negative-control UMIs,
+\begin{equation}
+c^{\mathrm{ub}}_i = \mathrm{Beta}^{-1}(0.95;\ x_i + 1,\ n_i - x_i) \quad (0 \leq x_i < n_i), \qquad c^{\mathrm{ub}}_i = 1 \quad \text{if } n_i = 0 \text{ or } x_i = n_i .
+\end{equation}
+The bound is never below $c_i$. With no MUT among the negatives it is $1 - 0.05^{1/n_i}$: about $0.26$ at $n_i = 10$ and $0.095$ at $n_i = 30$, where $c_i = 0$. The confidence level is fixed at $0.95$, the value that was scored; it is not a parameter. It is the v3-ub rule of the confirmation pre-registration.
+\end{itemize}
+Both $c_i$ and $c^{\mathrm{ub}}_i$ are reported per target in either mode, so the distance between the two nulls is visible at every target. Strict mode needs negative-control cells: without them $c^{\mathrm{ub}}_i = 1$ at every target and every target is uninformative, so the implementation refuses to run.
+
+The two modes were offered after the confirmation scores had been seen; that offer is not an outcome of the pre-registered rule, whose verdict is that neither rule is confirmed and the relaxed mode stays the provisional setting. On that census the relaxed mode under-estimates its null by about $1.66\times$ on average (pooled observed/expected 1.66), and the strict mode passes the pooled calibration test (observed/expected 0.63) at the cost of 11.2\% fewer tumour calls at the gated loci, most of them at \emph{thin nulls}: targets with so few negative-control UMIs that $c_i$ is poorly estimated and $c^{\mathrm{ub}}_i$ lies far above it. Both pass the per-target precision gate at the gated loci. The pipeline README states each mode's guarantee, cost and scope as scored; no rule for choosing a mode is given.
+
+\subsection*{Uninformative targets}
+\label{sec:uninformative}
+
+When $P^{0}_i = 1$, every cell has $p = 1$, so no count of mutated UMIs can reject the null: the target cannot detect the mutation. The decision rule above would still call WT every cell with $m = 0$ and $k \geq 2$, or with $m \geq m_{\min}$ (through $p \geq 0.9$), which reads as ``mutation absent''. A target with $P^{0}_i = 1$ is therefore \emph{uninformative}, and every cell there is NA, in both modes. This happens
+\begin{itemize}
+\item in both modes, when every negative-control UMI at the target is MUT ($x_i = n_i > 0$, so $c_i = c^{\mathrm{ub}}_i = 1$);
+\item in strict mode only, when the target has no negative-control UMI ($n_i = 0$, so $c^{\mathrm{ub}}_i = 1$); in relaxed mode $c_i = 0$ there and the target stays informative;
+\item in either mode, whenever $P_{s,i} + \gamma_i$ reaches 1 for another reason.
+\end{itemize}
+The reason is reported per target. MUT calls are unaffected, since no cell at such a target can be MUT; only cells that were WT become NA.
+
 \paragraph{Assumptions and limitations.}
 \begin{itemize}
+\item Calibration of either null is confirmed only pooled over targets and patients, not per target. A miss at a single target of the size seen at one target of the confirmation census (observed/expected $\approx 1.7$) cannot be ruled out.
+\item The confirmation figures were measured with a held-out split of the negative-control cells (one half estimating $c_i$, the other testing it). A production run estimates $c_i$ and $c^{\mathrm{ub}}_i$ from all negative-control cells, so the MUT calls left in its own negative-control cells are an in-sample count, not a calibration test.
 \item $c_i$ is assumed to be the same for every cell of the sample. Ambient contamination scales with a cell's ambient fraction and chimeras with the abundance of the acceptor template, so a per-cell scaling (for example from the short-read ambient estimate) would be more exact; it is not implemented.
 \item A variant genuinely present in the negative-control cells (germline, clonal haematopoiesis, lymphoid involvement of a pre-leukaemic clone) inflates $c_i$ for that target only. A $c_i$ far above the other targets of the sample, or a variant at similar fractions in lymphocytes and blasts, should be checked against the germline exome before it is treated as contamination.
 \item The caller still returns a tail probability, not a posterior: the expected mutated-cell fraction and the allelic fraction are not used. They are the natural next step for clone assignment across targets.
 \end{itemize}
+
+\section*{Summary of changes from the November 2026 version (genotype-v3.1)}
+\begin{enumerate}
+\item Two genotyping modes: relaxed (the null $P_{s,i} + c_i$, default, unchanged) and strict (the null $P_{s,i} + c^{\mathrm{ub}}_i$, with $c^{\mathrm{ub}}_i$ the one-sided 95\% Clopper--Pearson upper bound on $c_i$). Offered post hoc.
+\item A target with $P^{0}_i = 1$ is uninformative: every cell there is NA instead of WT, in both modes.
+\item The second WT clause states the condition $m \geq m_{\min}$ that the implementation always applied; the undetermined class is renamed NA.
+\item Limitations of the modes added: pooled-only calibration and held-out versus production estimation.
+\end{enumerate}
 
 \section*{Summary of changes from the October 2026 version (genotype-v3)}
 \begin{enumerate}

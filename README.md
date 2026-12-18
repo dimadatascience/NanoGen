@@ -28,7 +28,7 @@ workflow long_reads {
 5. **SPLIT_BAM**: Splits BAMs by cell barcode and reports on-target reads.
 6. **CONSENSUS**: Groups reads per cell × target into consensus UMIs and labels each WT, MUT or OTH.
 7. **COLLAPSE**: Gathers the consensus UMI counts of all cells of a sample.
-8. **GENOTYPING**: Estimates the error rate and the contamination rate of each target and calls each cell × target MUT, WT or undetermined.
+8. **GENOTYPING**: Estimates the error rate and the contamination rate of each target and calls each cell × target MUT, WT or NA, under the null of the run's genotyping mode (`relaxed` or `strict`).
 
 ## 🧮 Genotyping model
 
@@ -37,10 +37,46 @@ Within each cell, the reads covering a target are grouped by UMI, merging UMIs t
 A group with enough reads, most of them agreeing, becomes a consensus UMI labelled WT (reference allele), MUT (alternative allele) or OTH (any other allele); groups with too few reads are counted but not used.
 OTH UMIs can only arise from errors, so the error rate `P_s` of each target is estimated from its OTH UMIs pooled over all cells, with a lower floor.
 A MUT UMI in a cell without the mutation can also come from contamination (ambient RNA, a PCR chimera, barcode swapping), which gives a clean MUT consensus that `P_s` cannot see. With `--negative_cells`, a list of cells that cannot carry the mutations (T and B cells), the contamination rate `c_s` of each target is the MUT fraction of those cells' WT+MUT UMIs; without the file `c_s` = 0.
-For each cell × target, a binomial tail with `P_null` = `P_s` + `c_s` gives the probability of seeing at least the observed MUT UMIs if the cell were WT.
-A cell is called MUT when that probability is small, WT when it has no MUT UMI and at least two WT UMIs or when the MUT UMIs are well explained by error and contamination, and is left undetermined otherwise.
-So a single MUT UMI is accepted in a cell with few WT UMIs and rejected in a cell with many, without a cell-type-specific threshold: at `c_s` = 0.03, one MUT UMI next to 0–2 WT UMIs is MUT and next to 3 or more is undetermined.
+For each cell × target, a binomial tail with the null MUT probability `P_null` gives the probability of seeing at least the observed MUT UMIs if the cell were WT. The genotyping mode sets `P_null`: `P_s` + `c_s` in relaxed mode (the default), or `P_s` + `c_ub` in strict mode, where `c_ub` is an upper bound on `c_s` (see Genotyping modes below).
+A cell is called MUT when that probability is small, WT when it has no MUT UMI and at least two WT UMIs or when the MUT UMIs are well explained by error and contamination, and gets an NA call otherwise.
+So a single MUT UMI is accepted in a cell with few WT UMIs and rejected in a cell with many, without a cell-type-specific threshold: at `c_s` = 0.03 in relaxed mode, one MUT UMI next to 0–2 WT UMIs is MUT and next to 3 or more is an NA call.
+A target whose `P_null` reaches 1 is uninformative: no count of MUT UMIs can reject the null there, so every cell at that target is an NA call, never WT.
 Single-UMI MUT calls, MUT calls left in negative-control cells and the chance of missing a heterozygous cell are reported alongside the calls.
+
+## 🎚️ Genotyping modes
+
+`--genotyping_mode` chooses the caller's null for the whole run. Both modes use the same counts, the same binomial tail and the same decision rule; only the contamination term in `P_null` differs. A run has one mode, and every output records it. This is release **genotype-v3.1**: relaxed mode is the v3 rule, and strict mode is the v3-ub rule that had been run only as a research re-call.
+
+> **Post-hoc label.** The two modes were offered *after* the confirmation scores were seen ([confirmation verdict](https://github.com/dimadatascience/NanoGen/blob/c637110/docs/research/confirmation-verdict.md), §5). That is not an outcome of the pre-registered rule. The pre-registered verdict is rule 4: neither mode is confirmed, and relaxed mode (v3) stays the **provisional setting**. There is no rule for choosing a mode: the choice is yours.
+
+| | **`relaxed` = v3** (default) | **`strict` = v3-ub** (opt-in) |
+|---|---|---|
+| **Null** | Point-estimate null: `P_null` = min(1, `P_s` + `c_s`), with `c_s` = `n_neg_mut` / `n_neg_umis` over all negative-control cells (0 if `n_neg_umis` = 0) | Upper-bound null: `P_null` = min(1, `P_s` + `c_ub`), with `c_ub` = Beta⁻¹(0.95; x + 1, n − x) the one-sided 95 % Clopper–Pearson upper bound on the contamination rate (x = `n_neg_mut`, n = `n_neg_umis`; `c_ub` = 1 if n = 0 or x = n). The 0.95 is fixed |
+| **Status** | **Provisional** setting (verdict rule 4) | Passed the pre-registered pooled calibration test out of sample. The rule itself was chosen in-sample, on PALM09E T3 |
+| **Guarantee** | Per-target precision gate (FDR ≤ 0.2; max 0.17) at the gated loci | Pooled calibration (O/E 0.63) plus the per-target precision gate (max FDR 0.09) at the gated loci |
+| **Precision scope** | 8 loci in 4 patients, plus the §9 supplementary arm of 2 loci in 1 patient | the same |
+| **Measured cost** | Null under-estimated ≈ 1.66× on average (pooled O/E 1.66, p 0.0002; leave-one-patient-out 1.52–1.85): more false MUT calls in non-tumour cells than the model expects | Over-corrects (O/E 0.63). **11.2 %** fewer gated tumour calls (≈ 27 % at PALM14E and AML5, up to 79 % at single thin-null targets); −22 % tumour calls and 7 targets silenced outside the gated set |
+| **Thin-null caveat** | Weak-null pass at PALM14E {T3–T5}: precision there holds only under the point-estimate null | Calls at thin nulls are largely suppressed |
+| **Needs** | Nothing extra; without `--negative_cells`, `c_s` = 0 and the calls equal genotype-v2 | `--negative_cells`: without them every target would be uninformative, so the run stops |
+
+A **thin null** is a target with so few negative-control UMIs that `c_s` is poorly estimated (it may sit at 0 by chance) and `c_ub` lies far above it. A **gated locus** is a tumour-evaluable, unflagged locus with a detectable mutant signal, where the precision gate was tested.
+
+**Limits that apply to both modes:**
+
+- **Per-target calibration** can't be confirmed on this census. The calibration test is pooled over every target and patient: a pass says nothing about any one target.
+- **The blind spot**, quoted verbatim from the verdict: "On this census, neither the pooled test nor the site screen can rule out a single-site miss the size of PALM09E T3's (O/E ≈ 1.7). A pooled pass therefore means 'no average miss ≥ 1.5× and no gross site miss on well-covered targets', **not** 'no T3-like site misses'."
+- **No guarantee at flagged-type targets.** The pre-registered outlier flag (in-sample `c_s` ≥ 0.25, or ≥ half the MUT fraction of the tumour cells' WT+MUT UMIs) excluded 20 of 57 pool targets from every test, including all of sAML1's tumour-evaluable targets, so the tumour-side claim doesn't reach sAML1. A target like these, for example a variant really present in the negative-control cells (germline, clonal haematopoiesis, lymphoid involvement), is covered by neither mode's guarantee: treat a high `c_s` with suspicion.
+- **Validated use only:** per-target clone fractions from high-prevalence clonal calls. Not multi-target "any MUT" labels, and not low-burden or MRD questions.
+- **Strict mode silences more where negatives are sparse.** `c_ub` grows as `n_neg_umis` shrinks (≈ 0.26 at 10 UMIs, ≈ 0.095 at 30, with no MUT among them), so a sample with few negative-control UMIs loses more MUT calls in strict mode, and targets without any become uninformative.
+- **WES.** The precision scope counts the patients with a WES-derived clonal set. PALM07E has WES and forms the §9 supplementary arm; PALM21E has WES but no copy-neutral target, so it has no clonal set.
+
+**How the figures were measured:**
+
+- **Calibration** was measured on a held-out split of the negative-control cells: half A estimated the contamination rate, half B tested it. **Precision and loss** were measured in-sample.
+- **A production run has no split:** it estimates `c_s` and `c_ub` from all negative-control cells. The figures describe the procedure, not your sample, and a run's own `n_MUT_neg` is an in-sample count, **not a calibration test**.
+- **The 10.7 % loss** of the main and §9 arms combined is supplementary only. Strict mode's stated cost is **11.2 %**.
+
+**The uninformative-target guard (both modes).** A target whose `P_null` equals 1 gets an NA call in every cell, including cells with no MUT UMI and two or more WT UMIs. Its `null_status` says why: `all_negatives_mut` (every negative-control UMI there is MUT, both modes), `no_negatives` (no negative-control UMI there: strict mode only, since relaxed mode then uses `P_null` = `P_s`), or `ok` when the sum reaches 1 for another reason. This is the one intended difference from the scored rules, which called those cells WT; MUT calls are unaffected, so the guarantees above still hold.
 
 ## 📥 Input
 
@@ -92,7 +128,7 @@ params.outdir
 | `OTH` | Number of UMIs with consensus label OTH (third allele) |
 | `P_s` | Error rate of the target, as in `sample_targets.csv` |
 | `c_s` | Contamination rate of the target, as in `sample_targets.csv`; 0 without `--negative_cells` |
-| `P_null` | `P_s` + `c_s`, capped at 1: the probability that a UMI of a cell without the mutation reads MUT, used for the call |
+| `P_null` | The null actually used for the call, as in `sample_targets.csv`: `P_s` + `c_s` in relaxed mode, `P_s` + `c_ub` in strict mode, capped at 1. So `p` can be recomputed from the row |
 | `p` | Binomial upper tail P(X ≥ MUT), X ~ Bin(MUT + WT, `P_null`): the probability of at least this many MUT UMIs if the cell is WT. Empty (NaN) when MUT + WT = 0 |
 | `genotype` | Call: `MUT` if MUT ≥ `min_mut_umis` and p < 0.1; `WT` if MUT = 0 and WT ≥ 2, or MUT ≥ `min_mut_umis` and p ≥ 0.9; otherwise an NA call (empty): when the UMIs don't decide, and at every cell of an uninformative target (`P_null` = 1), where no cell is WT |
 | `het_detect_lb` | For WT calls, 1 − 0.5^WT: a lower bound on the probability that a heterozygous cell would have shown a MUT UMI. Empty otherwise |
@@ -116,7 +152,9 @@ params.outdir
 | `n_neg_umis` | WT + MUT UMIs of the negative-control cells at the target |
 | `n_neg_mut` | MUT UMIs of the negative-control cells at the target |
 | `c_s` | Contamination rate `n_neg_mut` / `n_neg_umis`; 0 when `n_neg_umis` = 0, including without `--negative_cells`. A 0 from few negative UMIs is a weak estimate, not evidence of no contamination |
-| `P_null` | `P_s` + `c_s`, capped at 1 |
+| `c_ub` | One-sided 95 % Clopper–Pearson upper bound on the contamination rate, Beta⁻¹(0.95; `n_neg_mut` + 1, `n_neg_umis` − `n_neg_mut`); 1 when `n_neg_umis` = 0 or `n_neg_mut` = `n_neg_umis`. Never below `c_s`. Reported in both modes, so you can see how far the two modes would differ at each target |
+| `P_null` | The null of the run's mode, capped at 1: `P_s` + `c_s` (relaxed) or `P_s` + `c_ub` (strict) |
+| `mode` | The genotyping mode of the run: `relaxed` or `strict` |
 | `null_status` | Why the null may reach 1, the same in both modes: `no_negatives` (`n_neg_umis` = 0), `all_negatives_mut` (`n_neg_mut` = `n_neg_umis` > 0) or `ok`. A target with `P_null` = 1 is uninformative: every call there is NA. In relaxed mode a `no_negatives` target keeps `P_null` = `P_s` and stays informative |
 | `min_base_qual` | Base-quality filter applied to the target's reads: `--snv_min_base_quality` at an SNV, 0 at an indel |
 | `wt_reads` | Usable reads of the WT-labelled clusters over all cells. Indel diagnostic: empty (NaN) for an SNV |
@@ -127,7 +165,7 @@ params.outdir
 | `subnmin_reads` | Usable reads of the sub-n_min clusters |
 | `n_MUT` | Cells called MUT |
 | `n_WT` | Cells called WT |
-| `n_undet` | Cells left undetermined, including cells with no UMI at the target |
+| `n_undet` | Cells with an NA call, including cells with no UMI at the target (the column keeps its older name) |
 | `n_MUT_single_umi` | MUT calls resting on a single MUT UMI (MUT = 1), the calls most exposed to contamination |
 | `n_MUT_neg` | MUT calls in negative-control cells: contamination the caller still lets through |
 | `one_umi_mut_frac_neg` | The one-UMI test: among negative-control cells with exactly one WT or MUT UMI at the target, the fraction whose UMI is MUT (an independent view of `c_s`). Empty without such cells |
@@ -136,7 +174,7 @@ params.outdir
 - blaze.log: contains the statistics of the experiments, e.g. number of reads, high quality reads, number of cells and reads in polyT
 
 - genotype.log: contains statistics of genotyping. It opens with the genotyping mode (`Genotyping mode: relaxed` or `strict`), then any warnings (`Warning: …`), then, with `--negative_cells`, how many of the cells listed for the sample have counts at the targets (`Negative-control cells with counts: M of L listed for sample S`). The next lines report the number of cells, the total and median UMIs per cell, the median number of genes covered per cell and the fraction of cells with UMIs. The lines after them summarise the calls and their limitations:
-  - the MUT, WT and undetermined call totals
+  - the MUT, WT and NA call totals (the NA total is logged as `Undetermined calls`)
   - the number of MUT calls with a single MUT UMI (m = 1), and their fraction of MUT calls
   - the number of WT calls with k = 2, k = 3 and k ≥ 4 WT UMIs
   - the median and minimum `het_detect_lb` over WT calls
@@ -173,6 +211,15 @@ Hidden parameters are listed by `--help --show_hidden_params`. They include the 
 
 Retired parameters still run but log a warning and are ignored: `--baseline_error` is now `--error_floor`, `--min_base_quality` is now `--snv_min_base_quality`, and `--window_width` and `--min_dist_umi_collapsing` are no longer parameters.
 
+## 🔁 Changes in genotype-v3.1
+
+genotype-v3.1 adds the genotyping modes (see Genotyping modes, including the post-hoc label) and closes the `P_null` = 1 hole:
+
+- **`--genotyping_mode`** (`relaxed` | `strict`, default `relaxed`). Relaxed mode keeps genotype-v3's MUT calls unchanged; strict mode gives the MUT calls of the v3-ub re-call that was scored. Strict mode needs `--negative_cells`: it stops at start-up without the file, and stops for a sample where no listed cell has counts at the targets. In relaxed mode the second case is a warning and `c_s` stays 0.
+- **Migration: WT → NA at uninformative targets.** At a target whose `P_null` is 1, genotype-v3 called every cell with no MUT UMI and two or more WT UMIs (or with any MUT UMI, p = 1) WT, which reads as "mutation absent" although the target can't detect it. These cells are now NA calls, in both modes. In relaxed mode this happens only where every negative-control UMI at the target is MUT; in strict mode also where the target has no negative-control UMI. MUT calls never change because of it. Expect some `n_WT` to move to `n_undet` at the targets the log lists as uninformative.
+- **New columns.** `c_ub`, `mode` and `null_status` in `sample_targets.csv`, after `c_s`, `P_null`. The column set is the same in both modes. In `sample.csv` the columns are unchanged, and `P_null` holds the null of the run's mode.
+- **New log lines.** `genotype.log` opens with `Genotyping mode: <mode>`, then any warnings, then, with `--negative_cells`, the matched negative-control cell count. The contamination block adds `Uninformative targets (P_null = 1): n of N: …` with each target's `null_status`. Strict mode with `--min_mut_umis` > 1 logs a warning: that combination was never measured.
+
 ## 🔁 Changes in genotype-v3
 
 genotype-v3 adds contamination to the caller's null and changes nothing else:
@@ -199,7 +246,9 @@ For users of `main`, genotype-v2 changes the outputs, the parameters and the cal
 nextflow run path2/main.nf -c nextflow.config -profile singularity -entry LONG_READS  --input samples.csv --bedfile target.tsv
 ```
 
-To model contamination, add `--negative_cells negative_cells.csv`, a CSV with a header `sample,cell` listing, per sample, the barcodes of cells that cannot carry the targeted mutations (T and B cells). Samples absent from the file run with `c_s` = 0.
+To model contamination, add `--negative_cells negative_cells.csv`, a CSV with a header `sample,cell` listing, per sample, the barcodes of cells that cannot carry the targeted mutations (T and B cells). Samples absent from the file run with `c_s` = 0 in relaxed mode.
+
+To call with the upper-bound null, add `--genotyping_mode strict` to a run with `--negative_cells`; read Genotyping modes first for what it guarantees and costs.
 
 It requires the target file which is a tab-separated value file containing
 chr, start position of target mutation, end position of target mutation, reference allele, alternative allele, gene associated

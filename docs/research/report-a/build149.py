@@ -942,6 +942,7 @@ def main():
     rp = num(T("runpair"), ["rows", "MUT_run1", "MUT_run2", "WT_run1", "WT_run2", "count_diff", "call_diff"])
     rp = rp[rp.target.str.match(r"^T\d+$")]
     called = rp.MUT_run1.sum() + rp.WT_run1.sum()
+    u5 = num(T("u5"), ["frac", "v2_bundles", "v2_mol_per_bundle", "v1_units_ge1", "v1_units_ge2"])
     check("PALM14E v1 run pair: 39 call differences (ticket 109)", int(rp.call_diff.sum()) == 39, int(rp.call_diff.sum()))
     # 7. not evaluable
     nev = []

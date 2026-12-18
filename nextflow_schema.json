@@ -83,7 +83,7 @@
                     "mimetype": "text/csv",
                     "pattern": "^\\S+\\.csv$",
                     "description": "CSV of negative-control cells (columns sample, cell): cells that cannot carry the targeted mutations, e.g. T and B cells.",
-                    "help_text": "Spec symbol c_s: the MUT fraction of the labelled WT+MUT UMIs of these cells, per target, is the contamination rate added to the error in the caller's null, P_null = P_s + c_s. One file for all samples, with a `sample` column matching the samplesheet; a sample with no rows has c_s = 0. Omit the file to keep c_s = 0 at every target (the genotype-v2 calls).",
+                    "help_text": "Spec symbol c_s: the MUT fraction of the labelled WT+MUT UMIs of these cells, per target, is the contamination rate added to the error in the caller's null, P_null = P_s + c_s. One file for all samples, with a `sample` column matching the samplesheet; a sample with no rows has c_s = 0. Omit the file to keep c_s = 0 at every target (the genotype-v2 calls). Barcodes and sample names are matched exactly: a sample none of whose listed cells has counts at the targets stops the run in strict mode and warns in relaxed mode, which keeps c_s = 0.",
                     "fa_icon": "fas fa-user-slash"
                 }
             }
@@ -196,7 +196,7 @@
                     "default": "relaxed",
                     "enum": ["relaxed", "strict"],
                     "description": "The caller's null: relaxed (v3, provisional default) or strict (v3-ub, opt-in).",
-                    "help_text": "Spec symbol P_null, the per-UMI null MUT probability. relaxed: the point-estimate null P_null = min(1, P_s + c_s), c_s being the contamination rate (v3, the provisional setting). strict: the upper-bound null P_null = min(1, P_s + c_ub), c_ub being the one-sided 95% Clopper-Pearson upper bound on c_s (v3-ub), which calls fewer cells MUT. The two modes were offered post hoc. One mode per run; both c_s and c_ub are reported in <sample>_targets.csv.",
+                    "help_text": "Spec symbol P_null, the per-UMI null MUT probability. relaxed: the point-estimate null P_null = min(1, P_s + c_s), c_s being the contamination rate (v3, the provisional setting). strict: the upper-bound null P_null = min(1, P_s + c_ub), c_ub being the one-sided 95% Clopper-Pearson upper bound on c_s (v3-ub), which calls fewer cells MUT. The two modes were offered post hoc. One mode per run; both c_s and c_ub are reported in <sample>_targets.csv. Strict mode requires --negative_cells, since without negative-control cells every target's null would be 1, and warns with --min_mut_umis > 1, a combination never measured.",
                     "fa_icon": "fas fa-toggle-on"
                 }
             }

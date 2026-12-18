@@ -127,6 +127,27 @@ class WorkflowMain {
             log.error "--minimap2_mindex is required with --input_type fastq"
             System.exit(1)
         }
+
+        checkGenotypingMode(params, log)
+    }
+
+    //
+    // Strict mode's null P_s + c_ub needs negative-control cells: without them
+    // c_ub = 1 and every target's null would be 1. Strict mode was scored at
+    // m_min = 1 only, so a larger --min_mut_umis warns and the run continues.
+    //
+    public static void checkGenotypingMode(params, log) {
+        if (params.genotyping_mode != 'strict') {
+            return
+        }
+        if (!params.negative_cells) {
+            log.error "--genotyping_mode strict needs --negative_cells: without negative-control cells every target's null would be 1, so every target would be uninformative."
+            System.exit(1)
+        }
+        def min_mut_umis = params.min_mut_umis as Integer
+        if (min_mut_umis > 1) {
+            log.warn "--genotyping_mode strict with --min_mut_umis ${min_mut_umis} was never measured: v3-ub was scored at m_min = 1, so its guarantee and cost may not hold."
+        }
     }
     //
     // Get attribute from genome config file e.g. fasta

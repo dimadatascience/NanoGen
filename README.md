@@ -135,7 +135,7 @@ params.outdir
 
 - blaze.log: contains the statistics of the experiments, e.g. number of reads, high quality reads, number of cells and reads in polyT
 
-- genotype.log: contains statistics of genotyping. The first lines report the number of cells, the total and median UMIs per cell, the median number of genes covered per cell and the fraction of cells with UMIs. The next lines summarise the calls and their limitations:
+- genotype.log: contains statistics of genotyping. It opens with the genotyping mode (`Genotyping mode: relaxed` or `strict`), then any warnings (`Warning: …`), then, with `--negative_cells`, how many of the cells listed for the sample have counts at the targets (`Negative-control cells with counts: M of L listed for sample S`). The next lines report the number of cells, the total and median UMIs per cell, the median number of genes covered per cell and the fraction of cells with UMIs. The lines after them summarise the calls and their limitations:
   - the MUT, WT and undetermined call totals
   - the number of MUT calls with a single MUT UMI (m = 1), and their fraction of MUT calls
   - the number of WT calls with k = 2, k = 3 and k ≥ 4 WT UMIs
@@ -160,14 +160,14 @@ params.outdir
 | `--minimap2_input_genome` | — | — | Reference genome FASTA |
 | `--minimap2_mindex` | — | — | minimap2 index of the reference genome; required with `--input_type fastq` |
 | `--bedfile` | — | — | Tab-separated target file: chr, start, end, ref, alt, gene |
-| `--negative_cells` | — | c_s | CSV of negative-control cells (sample, cell), e.g. T and B cells; their MUT UMIs give the contamination rate c_s per target. Omit it to keep c_s = 0 |
+| `--negative_cells` | — | c_s | CSV of negative-control cells (sample, cell), e.g. T and B cells; their MUT UMIs give the contamination rate c_s per target. Omit it to keep c_s = 0. Barcodes and sample names must match exactly: if no listed cell of a sample has counts at the targets, strict mode stops with an error and relaxed mode warns and keeps c_s = 0 |
 | `--min_mapping_quality` | `20` | — | Minimum MAPQ for a primary mapped read to enter UMI grouping |
 | `--min_reads` | `3` | n_min | Minimum usable reads supporting an allele to label a UMI cluster |
 | `--min_fraction` | `0.6` | f_min | Minimum fraction of usable reads supporting an allele to label a UMI cluster, in (0.5, 1] |
 | `--snv_min_base_quality` | `20` | — | Minimum base quality (Phred) for a read to be usable at an SNV target |
 | `--error_floor` | `0.0001` | ε | Lower bound on the per-target error rate, in (0, 1) |
 | `--min_mut_umis` | `1` | m_min | Minimum number of MUT UMIs for a MUT call; set `2` to check results don't rest on single-UMI MUT calls |
-| `--genotyping_mode` | `relaxed` | P_null | The caller's null: `relaxed` is the point-estimate null P_s + c_s (v3, the provisional setting); `strict` is the upper-bound null P_s + c_ub, with c_ub the one-sided 95 % Clopper–Pearson upper bound on the contamination rate (v3-ub), and calls fewer cells MUT. Offered post hoc; one mode per run |
+| `--genotyping_mode` | `relaxed` | P_null | The caller's null: `relaxed` is the point-estimate null P_s + c_s (v3, the provisional setting); `strict` is the upper-bound null P_s + c_ub, with c_ub the one-sided 95 % Clopper–Pearson upper bound on the contamination rate (v3-ub), and calls fewer cells MUT. Offered post hoc; one mode per run. Strict mode needs `--negative_cells` (without them every target's null would be 1) and warns with `--min_mut_umis` > 1, a combination never measured |
 
 Hidden parameters are listed by `--help --show_hidden_params`. They include the UMI grouping rule's thresholds `--umi_max_ld` (`2`), `--umi_ratio` (`2`) and `--umi_small_reads` (`3`), and the BLAZE options `--blaze_expect_cells` and `--blaze_edit_distance`.
 

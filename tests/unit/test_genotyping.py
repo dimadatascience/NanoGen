@@ -61,7 +61,7 @@ OUTPUT_COLUMNS = [
 ERROR_COLUMNS = [
     "target_id", "gene", "type", "N", "w", "d", "q_hat", "eps", "P_s", "floor_applied",
 ]
-CONTAMINATION_COLUMNS = ["n_neg_cells", "n_neg_umis", "n_neg_mut", "c_s", "P_null"]
+CONTAMINATION_COLUMNS = ["n_neg_cells", "n_neg_umis", "n_neg_mut", "c_s", "c_ub", "P_null", "mode"]
 TARGET_COLUMNS = ERROR_COLUMNS + CONTAMINATION_COLUMNS + [
     "min_base_qual", "wt_reads", "wt_altlike_reads", "wt_altlike_frac",
     "mixed_discarded", "subnmin_umis", "subnmin_reads",
@@ -539,12 +539,13 @@ def test_cli_writes_the_targets_csv_without_an_index(tmp_path):
 
     # The indel diagnostic columns are empty at the SNV, and wt_altlike_frac at
     # the indel, which has no WT reads
-    # Without --negative_cells: no negative-control cells, c_s = 0, P_null = P_s,
-    # and the one-UMI test has no cells on either side at these targets
+    # Without --negative_cells: no negative-control cells, c_s = 0, c_ub = 1,
+    # P_null = P_s in the default relaxed mode, and the one-UMI test has no
+    # cells on either side at these targets
     assert lines == [
         ",".join(TARGET_COLUMNS),
-        "chrF:301:A>G,SNV1,SNV,8,0,2,0.0,0.0001,0.0001,True,0,0,0,0.0,0.0001,20,,,,0,0,0,2,0,0,1,0,,",
-        "chrF:1602:T>-T,HP,INDEL,2,0,1,0.0,0.0001,0.0001,True,0,0,0,0.0,0.0001,0,0,0,,0,0,0,1,0,0,1,0,,",
+        "chrF:301:A>G,SNV1,SNV,8,0,2,0.0,0.0001,0.0001,True,0,0,0,0.0,1.0,0.0001,relaxed,20,,,,0,0,0,2,0,0,1,0,,",
+        "chrF:1602:T>-T,HP,INDEL,2,0,1,0.0,0.0001,0.0001,True,0,0,0,0.0,1.0,0.0001,relaxed,0,0,0,,0,0,0,1,0,0,1,0,,",
     ]
 
 
@@ -559,15 +560,60 @@ def test_cli_log_keeps_the_existing_lines_then_summarises_the_calls(tmp_path):
     run_cli(tmp_path, "--min_mut_umis", "2")
 
     lines = (tmp_path / "genotype.log").read_text().splitlines()
-    assert lines[0] == "Total number of cells: 2"
-    assert lines[4].startswith("Fraction of cells with UMIs: ")
-    assert lines[5] == "MUT calls: 1"
-    assert lines[16] == "min_mut_umis: 2"
-    assert lines[17:] == [
+    assert lines[0] == "Genotyping mode: relaxed"
+    assert lines[1] == "Total number of cells: 2"
+    assert lines[5].startswith("Fraction of cells with UMIs: ")
+    assert lines[6] == "MUT calls: 1"
+    assert lines[17] == "min_mut_umis: 2"
+    assert lines[18:] == [
         "Negative-control cells: 0",
         "Targets with c_s > 0: 0 of 2",
         "MUT calls in negative-control cells: 0",
     ]
+
+
+@pytest.mark.parametrize("mode", ["relaxed", "strict"])
+def test_cli_log_opens_with_the_genotyping_mode(tmp_path, mode):
+    run_cli(tmp_path, "--genotyping_mode", mode)
+
+    assert (tmp_path / "genotype.log").read_text().splitlines()[0] == f"Genotyping mode: {mode}"
+
+
+def test_cli_default_mode_is_relaxed(tmp_path):
+    default = run_cli(tmp_path)
+    relaxed = run_cli(tmp_path, "--genotyping_mode", "relaxed")
+
+    assert default == relaxed
+
+
+def test_cli_strict_mode_calls_with_the_upper_bound(tmp_path):
+    # c2 is S1's negative-control cell: 1 MUT of 3 UMIs at the SNV, so
+    # c_s = 1/3 and c_ub = Beta^-1(0.95; 2, 2) ~ 0.8647. The indel has no
+    # negative-control UMIs: c_ub = 1, so P_null = 1 and its MUT call is lost.
+    (tmp_path / "negative.csv").write_text("sample,cell\nS1,c2\n")
+    lines, target_lines = run_cli(
+        tmp_path, "--negative_cells", "negative.csv", "--sample", "S1",
+        "--genotyping_mode", "strict",
+    )
+
+    targets = [dict(zip(TARGET_COLUMNS, line.split(","))) for line in target_lines[1:]]
+    assert [t["mode"] for t in targets] == ["strict", "strict"]
+    assert [t["c_s"] for t in targets] == ["0.3333333333333333", "0.0"]
+    assert float(targets[0]["c_ub"]) == pytest.approx(0.86465, abs=1e-5)
+    assert targets[1]["c_ub"] == "1.0"
+    assert float(targets[0]["P_null"]) == pytest.approx(0.0001 + 0.86465, abs=1e-5)
+    assert targets[1]["P_null"] == "1.0"
+
+    rows = [dict(zip(OUTPUT_COLUMNS, line.split(","))) for line in lines[1:]]
+    assert [r["P_null"] for r in rows] == [targets[0]["P_null"], "1.0", targets[0]["P_null"]]
+    # Relaxed mode calls c1 MUT at the indel (P_null = P_s); under the bound
+    # no cell is MUT (p 0.98 for c1 at the SNV, 1 at the indel)
+    assert "MUT" not in [r["genotype"] for r in rows]
+
+
+def test_cli_refuses_an_unknown_mode(tmp_path):
+    with pytest.raises(subprocess.CalledProcessError):
+        run_cli(tmp_path, "--genotyping_mode", "lenient")
 
 
 def test_cli_min_mut_umis(tmp_path):
@@ -785,6 +831,148 @@ def test_one_umi_test_counts_oth_only_cells_as_uncovered():
 
     assert is_na(targets["one_umi_mut_frac_neg"].iloc[0])
     assert targets["one_umi_mut_frac_other"].tolist() == [0.0]
+
+
+# Strict mode (v3-ub): the one-sided 95 % Clopper-Pearson upper bound c_ub on
+# the contamination rate (versions.md section 10)
+
+
+def test_upper_bound_confidence_is_a_named_constant():
+    assert gt.UB_CONFIDENCE == 0.95
+
+
+@pytest.mark.parametrize("n, expected", [(10, 0.259), (30, 0.095)])
+def test_upper_bound_with_no_mut_negatives_is_1_minus_0_05_to_the_1_over_n(n, expected):
+    bound = gt.contamination_upper_bound(0, n)
+
+    assert bound == pytest.approx(1 - 0.05 ** (1 / n))
+    assert bound == pytest.approx(expected, abs=5e-4)
+
+
+def test_upper_bound_without_negative_umis_is_1():
+    assert gt.contamination_upper_bound(0, 0) == 1.0
+
+
+@pytest.mark.parametrize("n", [1, 2, 37])
+def test_upper_bound_when_every_negative_umi_is_mut_is_1(n):
+    assert gt.contamination_upper_bound(n, n) == 1.0
+
+
+@pytest.mark.parametrize("x, n", [(1, 2), (1, 9), (3, 100), (49, 50), (0, 1)])
+def test_upper_bound_is_at_least_the_point_estimate(x, n):
+    assert gt.contamination_upper_bound(x, n) >= x / n
+
+
+def mode_counts():
+    """An SNV whose negative-control cells show 1 MUT of 20 UMIs (c_s = 0.05,
+    c_ub ~ 0.2161) and a deletion whose negatives show 0 of 10 (c_s = 0,
+    c_ub ~ 0.2589), with tumour cells c1-c4 at each."""
+    return collapsed(
+        snv("t1", 10, 1, 0), snv("t2", 9, 0, 0),
+        snv("c1", 0, 1, 0), snv("c2", 2, 1, 0), snv("c3", 0, 2, 0), snv("c4", 3, 0, 0),
+        deletion("t1", 10, 0, 0),
+        deletion("c1", 0, 1, 0), deletion("c2", 1, 1, 0), deletion("c3", 0, 3, 0),
+        deletion("c4", 4, 0, 0),
+    )
+
+
+NEGATIVES = {"t1", "t2"}
+
+
+def test_genotyping_modes_are_relaxed_and_strict():
+    assert gt.GENOTYPING_MODES == ("relaxed", "strict")
+
+
+def test_default_mode_is_relaxed():
+    default = gt.call_targets(mode_counts(), negative_cells=NEGATIVES)
+    relaxed = gt.call_targets(mode_counts(), negative_cells=NEGATIVES, mode="relaxed")
+
+    for d, r in zip(default, relaxed):
+        assert d.to_csv(index=False) == r.to_csv(index=False)
+
+
+def test_relaxed_null_is_the_error_plus_the_point_estimate():
+    table, targets = gt.call_targets(mode_counts(), negative_cells=NEGATIVES, mode="relaxed")
+
+    assert targets["c_s"].tolist() == pytest.approx([1 / 20, 0.0])
+    assert targets["P_null"].tolist() == pytest.approx([1e-4 + 1 / 20, 1e-4])
+    assert table.groupby("target_id", sort=False)["P_null"].first().tolist() == \
+        pytest.approx([1e-4 + 1 / 20, 1e-4])
+
+
+def test_strict_null_is_the_error_plus_the_upper_bound():
+    # c_ub: Beta^-1(0.95; 2, 19) for 1 of 20, and 1 - 0.05^(1/10) for 0 of 10
+    table, targets = gt.call_targets(mode_counts(), negative_cells=NEGATIVES, mode="strict")
+
+    assert targets["c_ub"].tolist() == pytest.approx([0.21611, 0.25887], abs=1e-5)
+    assert targets["P_null"].tolist() == pytest.approx(
+        [1e-4 + 0.21611, 1e-4 + 0.25887], abs=1e-5
+    )
+    # The per-cell P_null is the null the call used
+    assert table.groupby("target_id", sort=False)["P_null"].first().tolist() == \
+        targets["P_null"].tolist()
+
+
+def test_strict_null_is_capped_at_1():
+    # No negative-control UMIs: c_ub = 1, so P_null = min(1, P_s + 1) = 1
+    _, targets = gt.call_targets(collapsed(snv("c1", 2, 1, 1)), mode="strict")
+
+    assert targets["c_ub"].tolist() == [1.0]
+    assert targets["P_null"].tolist() == [1.0]
+
+
+def test_strict_mode_drops_calls_that_relaxed_mode_makes():
+    relaxed, _ = gt.call_targets(mode_counts(), negative_cells=NEGATIVES, mode="relaxed")
+    strict, _ = gt.call_targets(mode_counts(), negative_cells=NEGATIVES, mode="strict")
+    mut = lambda t: set(zip(*t.loc[t["genotype"] == "MUT", ["cell", "target_id"]].values.T))
+
+    # A lone MUT UMI passes the point-estimate null but not the bound
+    assert ("c1", "chrF:301:A>G") in mut(relaxed) - mut(strict)
+    assert ("c3", "chrF:1002:T>-TTA") in mut(strict)
+    assert mut(strict) < mut(relaxed)
+
+
+def test_strict_calls_equal_the_versions_md_section_10_recall():
+    # The scored v3-ub re-call (versions.md section 10, mat94.py), run verbatim
+    # on the relaxed (v3) run's tables
+    from scipy.stats import beta
+
+    def cpu(x, n):
+        return 1.0 if n == 0 or x >= n else float(beta.ppf(0.95, x + 1, n - x))
+
+    calls, targets = gt.call_targets(mode_counts(), negative_cells=NEGATIVES)
+    targets["P_null_ub"] = np.minimum(1.0, targets["P_s"] +
+        [cpu(x, n) for x, n in zip(targets["n_neg_mut"], targets["n_neg_umis"])])
+    calls = calls.merge(targets[["target_id", "P_null_ub"]], on="target_id")
+    calls["p_ub"], calls["genotype_ub"] = gt.call(calls["MUT"].values, calls["WT"].values,
+                                                  calls["P_null_ub"].values, min_mut_umis=1)
+
+    strict, _ = gt.call_targets(mode_counts(), negative_cells=NEGATIVES, mode="strict")
+    assert strict["genotype"].fillna("NA").tolist() == calls["genotype_ub"].fillna("NA").tolist()
+    assert strict["p"].tolist() == pytest.approx(calls["p_ub"].tolist(), nan_ok=True)
+    assert (strict["genotype"] == "MUT").sum() > 0
+
+
+@pytest.mark.parametrize("mode", ["relaxed", "strict"])
+def test_both_modes_carry_c_s_c_ub_and_the_mode_in_the_same_columns(mode):
+    table, targets = gt.call_targets(mode_counts(), negative_cells=NEGATIVES, mode=mode)
+
+    assert table.columns.tolist() == OUTPUT_COLUMNS
+    assert targets.columns.tolist() == TARGET_COLUMNS
+    assert targets["mode"].tolist() == [mode, mode]
+    assert targets["c_s"].tolist() == pytest.approx([1 / 20, 0.0])
+    assert targets["c_ub"].tolist() == pytest.approx([0.21611, 0.25887], abs=1e-5)
+
+
+def test_an_unknown_mode_is_refused():
+    with pytest.raises(ValueError, match="relaxed"):
+        gt.call_targets(mode_counts(), mode="lenient")
+
+
+def test_upper_bound_takes_arrays():
+    bounds = gt.contamination_upper_bound(np.array([0, 0, 2, 1]), np.array([0, 10, 2, 9]))
+
+    assert bounds.tolist() == pytest.approx([1.0, 1 - 0.05 ** 0.1, 1.0, 0.4291], abs=1e-4)
 
 
 # read_negative_cells

@@ -166,6 +166,7 @@ params.outdir
 | `--snv_min_base_quality` | `20` | — | Minimum base quality (Phred) for a read to be usable at an SNV target |
 | `--error_floor` | `0.0001` | ε | Lower bound on the per-target error rate, in (0, 1) |
 | `--min_mut_umis` | `1` | m_min | Minimum number of MUT UMIs for a MUT call; set `2` to check results don't rest on single-UMI MUT calls |
+| `--genotyping_mode` | `relaxed` | P_null | The caller's null: `relaxed` is the point-estimate null P_s + c_s (v3, the provisional setting); `strict` is the upper-bound null P_s + c_ub, with c_ub the one-sided 95 % Clopper–Pearson upper bound on the contamination rate (v3-ub), and calls fewer cells MUT. Offered post hoc; one mode per run |
 
 Hidden parameters are listed by `--help --show_hidden_params`. They include the UMI grouping rule's thresholds `--umi_max_ld` (`2`), `--umi_ratio` (`2`) and `--umi_small_reads` (`3`), and the BLAZE options `--blaze_expect_cells` and `--blaze_edit_distance`.
 

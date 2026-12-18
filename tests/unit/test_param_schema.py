@@ -172,6 +172,16 @@ def test_model_param_bounds(name, bounds):
         assert PARAMS[name][bound] == value
 
 
+def test_genotyping_mode_is_an_enum_next_to_min_mut_umis():
+    group = next(g for g in SCHEMA["definitions"].values() if "min_mut_umis" in g["properties"])
+    prop = group["properties"]["genotyping_mode"]
+
+    assert prop["type"] == "string"
+    assert prop["enum"] == ["relaxed", "strict"]
+    assert CONFIG["genotyping_mode"] == "relaxed"
+    assert "P_null" in prop["help_text"]
+
+
 def test_min_fraction_default_is_0_6():
     assert CONFIG["min_fraction"] == 0.6
 

@@ -1,0 +1,27 @@
+{
+ "sample": "AML5",
+ "tag": "AML5",
+ "rows_v2": 41712,
+ "rows_v3": 44480,
+ "rows_v2_not_in_v3": 0,
+ "rows_matched": 41712,
+ "count_mismatch": 0,
+ "v3_rows_outside_superset": 2768,
+ "v3_rows_outside_superset_nonzero": 0,
+ "target_col_mismatch": 0,
+ "targets": 16,
+ "emulation_check": {
+  "m20_rows": 41712,
+  "m20_mismatch": 0,
+  "m15_rows": 41712,
+  "m15_mismatch": 0,
+  "m10_rows": 41712,
+  "m10_mismatch": 0,
+  "sec_group": 413.5230851173401,
+  "sec_brc": 1897.4009919166565,
+  "sec_count": 58.98043990135193,
+  "sec_reads": 26.633023023605347,
+  "sec_check": 14.349162101745605
+ },
+ "ok": true
+}

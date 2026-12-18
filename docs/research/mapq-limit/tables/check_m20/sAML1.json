@@ -1,0 +1,27 @@
+{
+ "sample": "sAML1",
+ "tag": "sAML1",
+ "rows_v2": 52352,
+ "rows_v3": 57408,
+ "rows_v2_not_in_v3": 0,
+ "rows_matched": 52352,
+ "count_mismatch": 0,
+ "v3_rows_outside_superset": 5056,
+ "v3_rows_outside_superset_nonzero": 0,
+ "target_col_mismatch": 0,
+ "targets": 16,
+ "emulation_check": {
+  "m20_rows": 52352,
+  "m20_mismatch": 0,
+  "m15_rows": 52352,
+  "m15_mismatch": 0,
+  "m10_rows": 52352,
+  "m10_mismatch": 0,
+  "sec_group": 2197.1973345279694,
+  "sec_brc": 12478.110389232635,
+  "sec_count": 114.49652910232544,
+  "sec_reads": 138.43626594543457,
+  "sec_check": 26.24365234375
+ },
+ "ok": true
+}

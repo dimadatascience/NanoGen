@@ -1,0 +1,65 @@
+{
+ "sample": "PALM14_E",
+ "tag": "PALM14_E_mock150",
+ "mapqs": [
+  20,
+  15,
+  10
+ ],
+ "batch": 20,
+ "validate": true,
+ "cells_superset": 5863,
+ "cells_processed": 153,
+ "read_rows": 1121471,
+ "read_parts": 1,
+ "emulation_check": {
+  "m20_batch_vs_percell_rows": 1071,
+  "m20_batch_vs_percell_mismatch": 0,
+  "m15_batch_vs_percell_rows": 1071,
+  "m15_batch_vs_percell_mismatch": 0,
+  "m10_batch_vs_percell_rows": 1071,
+  "m10_batch_vs_percell_mismatch": 0,
+  "m20_rows": 1071,
+  "m20_mismatch": 0,
+  "m15_rows": 1071,
+  "m15_mismatch": 0,
+  "m10_rows": 1071,
+  "m10_mismatch": 0,
+  "sec_group": 297.4142737388611,
+  "sec_brc": 785.5141627788544,
+  "sec_count": 5.991775035858154,
+  "sec_validate": 2712.2462573051453,
+  "sec_reads": 14.196070671081543,
+  "sec_check": 1.520660638809204
+ },
+ "genotyping": {
+  "20": {
+   "rows": 1071,
+   "seconds": 1,
+   "calls": {
+    "NA": 1012,
+    "MUT": 42,
+    "WT": 17
+   }
+  },
+  "15": {
+   "rows": 1071,
+   "seconds": 1,
+   "calls": {
+    "NA": 1011,
+    "MUT": 43,
+    "WT": 17
+   }
+  },
+  "10": {
+   "rows": 1071,
+   "seconds": 1,
+   "calls": {
+    "NA": 1011,
+    "MUT": 43,
+    "WT": 17
+   }
+  }
+ },
+ "seconds": 1363
+}

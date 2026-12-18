@@ -1,0 +1,121 @@
+{
+ "PALM07_E": {
+  "sample": "PALM07_E",
+  "qc": 6637,
+  "neg": 3351,
+  "leuk": 2352,
+  "clonal": [],
+  "qc_rows": 32365,
+  "read_rows": 3143688
+ },
+ "PALM08_E": {
+  "sample": "PALM08_E",
+  "qc": 9208,
+  "neg": 877,
+  "leuk": 6578,
+  "clonal": [
+   "T1",
+   "T2",
+   "T3",
+   "T4"
+  ],
+  "qc_rows": 101035,
+  "read_rows": 19535002
+ },
+ "PALM11_E": {
+  "sample": "PALM11_E",
+  "qc": 5343,
+  "neg": 293,
+  "leuk": 4664,
+  "clonal": [
+   "T1"
+  ],
+  "qc_rows": 26665,
+  "read_rows": 8644015
+ },
+ "PALM14_E": {
+  "sample": "PALM14_E",
+  "qc": 5945,
+  "neg": 1064,
+  "leuk": 3698,
+  "clonal": [
+   "T1",
+   "T2",
+   "T3",
+   "T4",
+   "T5",
+   "T6",
+   "T7"
+  ],
+  "qc_rows": 41041,
+  "read_rows": 7258516
+ },
+ "PALM21_E": {
+  "sample": "PALM21_E",
+  "qc": 9913,
+  "neg": 4431,
+  "leuk": 4285,
+  "clonal": [],
+  "qc_rows": 118788,
+  "read_rows": 3884627
+ },
+ "AML4": {
+  "sample": "AML4",
+  "qc": 1997,
+  "neg": 767,
+  "leuk": 88,
+  "clonal": [
+   "T1",
+   "T10",
+   "T2",
+   "T3",
+   "T4",
+   "T6",
+   "T7",
+   "T8",
+   "T9"
+  ],
+  "qc_rows": 12760,
+  "read_rows": 2985884
+ },
+ "AML5": {
+  "sample": "AML5",
+  "qc": 2851,
+  "neg": 518,
+  "leuk": 1940,
+  "clonal": [
+   "T1",
+   "T10",
+   "T12",
+   "T2",
+   "T3",
+   "T5",
+   "T6",
+   "T7",
+   "T9"
+  ],
+  "qc_rows": 41712,
+  "read_rows": 1431517
+ },
+ "sAML1": {
+  "sample": "sAML1",
+  "qc": 4292,
+  "neg": 1073,
+  "leuk": 2438,
+  "clonal": [
+   "T10",
+   "T11",
+   "T12",
+   "T13",
+   "T14",
+   "T2",
+   "T3",
+   "T4",
+   "T5",
+   "T7",
+   "T9"
+  ],
+  "qc_rows": 52352,
+  "read_rows": 6477289
+ }
+}

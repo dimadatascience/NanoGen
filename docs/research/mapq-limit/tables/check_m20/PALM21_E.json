@@ -1,0 +1,27 @@
+{
+ "sample": "PALM21_E",
+ "tag": "PALM21_E",
+ "rows_v2": 118788,
+ "rows_v3": 118956,
+ "rows_v2_not_in_v3": 0,
+ "rows_matched": 118788,
+ "count_mismatch": 0,
+ "v3_rows_outside_superset": 168,
+ "v3_rows_outside_superset_nonzero": 0,
+ "target_col_mismatch": 0,
+ "targets": 12,
+ "emulation_check": {
+  "m20_rows": 118788,
+  "m20_mismatch": 8,
+  "m15_rows": 118788,
+  "m15_mismatch": 8,
+  "m10_rows": 118788,
+  "m10_mismatch": 8,
+  "sec_group": 950.0391638278961,
+  "sec_brc": 5733.977512359619,
+  "sec_count": 397.462219953537,
+  "sec_reads": 67.42859363555908,
+  "sec_check": 54.51419162750244
+ },
+ "ok": true
+}

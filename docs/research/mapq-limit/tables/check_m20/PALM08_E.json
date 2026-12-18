@@ -1,0 +1,27 @@
+{
+ "sample": "PALM08_E",
+ "tag": "PALM08_E",
+ "rows_v2": 101035,
+ "rows_v3": 101288,
+ "rows_v2_not_in_v3": 0,
+ "rows_matched": 101035,
+ "count_mismatch": 0,
+ "v3_rows_outside_superset": 253,
+ "v3_rows_outside_superset_nonzero": 0,
+ "target_col_mismatch": 0,
+ "targets": 11,
+ "emulation_check": {
+  "m20_rows": 101035,
+  "m20_mismatch": 1,
+  "m15_rows": 101035,
+  "m15_mismatch": 1,
+  "m10_rows": 101035,
+  "m10_mismatch": 1,
+  "sec_group": 5242.7433433532715,
+  "sec_brc": 19343.629977226257,
+  "sec_count": 380.23619318008423,
+  "sec_reads": 331.2382709980011,
+  "sec_check": 70.29724073410034
+ },
+ "ok": true
+}

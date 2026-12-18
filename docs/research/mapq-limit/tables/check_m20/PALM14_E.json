@@ -1,0 +1,27 @@
+{
+ "sample": "PALM14_E",
+ "tag": "PALM14_E",
+ "rows_v2": 41041,
+ "rows_v3": 41615,
+ "rows_v2_not_in_v3": 0,
+ "rows_matched": 41041,
+ "count_mismatch": 0,
+ "v3_rows_outside_superset": 574,
+ "v3_rows_outside_superset_nonzero": 0,
+ "target_col_mismatch": 0,
+ "targets": 7,
+ "emulation_check": {
+  "m20_rows": 41041,
+  "m20_mismatch": 0,
+  "m15_rows": 41041,
+  "m15_mismatch": 0,
+  "m10_rows": 41041,
+  "m10_mismatch": 0,
+  "sec_group": 1642.4396924972534,
+  "sec_brc": 16955.890734672546,
+  "sec_count": 232.4734170436859,
+  "sec_reads": 99.89973950386047,
+  "sec_check": 42.1943085193634
+ },
+ "ok": true
+}

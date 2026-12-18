@@ -1,0 +1,27 @@
+{
+ "sample": "AML4",
+ "tag": "AML4",
+ "rows_v2": 12760,
+ "rows_v3": 21857,
+ "rows_v2_not_in_v3": 0,
+ "rows_matched": 12760,
+ "count_mismatch": 0,
+ "v3_rows_outside_superset": 9097,
+ "v3_rows_outside_superset_nonzero": 0,
+ "target_col_mismatch": 0,
+ "targets": 11,
+ "emulation_check": {
+  "m20_rows": 12760,
+  "m20_mismatch": 0,
+  "m15_rows": 12760,
+  "m15_mismatch": 0,
+  "m10_rows": 12760,
+  "m10_mismatch": 0,
+  "sec_group": 924.994800567627,
+  "sec_brc": 3547.0510919094086,
+  "sec_count": 22.461864709854126,
+  "sec_reads": 61.643187522888184,
+  "sec_check": 8.877017498016357
+ },
+ "ok": true
+}

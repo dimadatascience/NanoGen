@@ -393,6 +393,20 @@ def target_diagnostics(called, snv_min_base_quality=20, negative_cells=frozenset
     return targets[["target_id"] + LIMITATION_COLUMNS]
 
 
+def is_uninformative(p_null):
+    """
+    Whether a null makes its target uninformative: at P_null = 1 no count of
+    MUT UMIs can reject the null, so no cell can be called MUT or WT.
+
+    Parameters:
+        p_null (float or np.ndarray or pd.Series): P_null, capped at 1.
+
+    Returns:
+        bool or np.ndarray or pd.Series: True where P_null = 1.
+    """
+    return p_null >= 1.0
+
+
 def call(mut, wt, p_null, min_mut_umis=1):
     """
     Make calls from MUT and WT consensus counts.
@@ -484,10 +498,10 @@ def call_targets(counts, error_floor=1e-4, min_mut_umis=1, snv_min_base_quality=
 
     mut, wt = table["MUT"].values, table["WT"].values
     p, calls = call(mut, wt, table["P_null"].values, min_mut_umis)
-    # The uninformative-target guard: where P_null = 1 no count of MUT UMIs can
-    # reject the null, so every cell is NA rather than WT (call() alone would
-    # call WT at m = 0, k >= 2 and at p = 1). p stays as computed.
-    calls[table["P_null"].values >= 1.0] = np.nan
+    # The uninformative-target guard: every cell of an uninformative target is
+    # NA rather than WT (call() alone would call WT at m = 0, k >= 2 and at
+    # p = 1). p stays as computed.
+    calls[is_uninformative(table["P_null"].values)] = np.nan
     table["p"], table["genotype"] = p, calls
     table["het_detect_lb"] = het_detect_lb(wt, table["genotype"].values)
 
@@ -540,7 +554,7 @@ def summarise_contamination(table, targets):
         c_s_line += ": " + ", ".join(
             f"{t} ({c:.4g})" for t, c in zip(contaminated["target_id"], contaminated["c_s"])
         )
-    uninformative = targets[targets["P_null"] >= 1.0]
+    uninformative = targets[is_uninformative(targets["P_null"])]
     uninformative_line = (
         f"Uninformative targets (P_null = 1): {len(uninformative)} of {len(targets)}"
     )

@@ -1002,19 +1002,19 @@ def test_a_target_whose_null_reaches_1_is_na_in_every_cell(mode):
     assert targets[["n_MUT", "n_WT", "n_undet"]].values.tolist()[0] == [0, 0, 5]
 
 
-@pytest.mark.parametrize("mode", ["relaxed", "strict"])
-def test_the_guard_leaves_targets_with_a_null_below_1_as_call_makes_them(mode):
-    # The deletion's calls are what call() gives with its P_null: c1 and c4 WT
-    # (m = 0, k >= 2), c2 and c3 MUT in relaxed mode
+@pytest.mark.parametrize("mode, expected", [
+    # P_null = 1e-4 (c_s = 0): c2 (m = 2) and c3 (m = 1, k = 1, p ~ 2e-4) MUT
+    ("relaxed", ["WT", "MUT", "MUT", "WT"]),
+    # P_null ~ 0.2590 (c_ub = 1 - 0.05^(1/10)): c2 p ~ 0.067 MUT, c3 p ~ 0.45 NA
+    ("strict", ["WT", "MUT", "NA", "WT"]),
+])
+def test_the_guard_leaves_a_target_with_a_null_below_1_as_before(mode, expected):
+    # c1 and c4 (m = 0, k >= 2) stay WT where P_null < 1
     table, targets = gt.call_targets(guard_counts(), negative_cells={"t1"}, mode=mode)
 
-    at_del = table[table["target_id"] == "chrF:1002:T>-TTA"]
-    p_null = targets["P_null"].tolist()[1]
-    assert p_null < 1
-    _, expected = gt.call(at_del["MUT"].values, at_del["WT"].values,
-                          np.full(len(at_del), p_null))
-    assert at_del["genotype"].fillna("NA").tolist() == pd.Series(expected).fillna("NA").tolist()
-    assert at_del.set_index("cell").loc[["c1", "c4"], "genotype"].tolist() == ["WT", "WT"]
+    at_del = table[(table["target_id"] == "chrF:1002:T>-TTA") & (table["cell"] != "t1")]
+    assert targets["P_null"].tolist()[1] < 1
+    assert at_del["genotype"].fillna("NA").tolist() == expected
 
 
 @pytest.mark.parametrize("mode", ["relaxed", "strict"])
@@ -1029,18 +1029,8 @@ def test_the_guard_changes_no_mut_call_and_no_p(mode):
     assert ((expected == "WT") & table["genotype"].isna()).sum() > 0
 
 
-def test_strict_mode_without_negative_umis_is_na_not_wt():
-    # No negative-control UMIs: c_ub = 1, P_null = 1. Relaxed mode keeps
-    # P_null = P_s there and calls the cell WT.
-    strict, _ = gt.call_targets(collapsed(snv("c1", 3, 0, 0)), mode="strict")
-    relaxed, _ = gt.call_targets(collapsed(snv("c1", 3, 0, 0)), mode="relaxed")
-
-    assert strict["genotype"].isna().all()
-    assert relaxed["genotype"].tolist() == ["WT"]
-
-
 @pytest.mark.parametrize("mode", ["relaxed", "strict"])
-def test_null_status_says_why_the_null_is_thin_or_full(mode):
+def test_null_status_says_why_the_null_may_reach_1(mode):
     # SNV: t1 shows 2 MUT of 2 (all_negatives_mut); deletion: 0 MUT of 10
     # (ok); insertion: no negative-control UMI (no_negatives)
     counts = pd.concat([

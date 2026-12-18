@@ -172,6 +172,64 @@ nextflow_pipeline {
 
     }
 
+    test("strict mode without --negative_cells fails at start-up") {
+
+        when {
+            params {
+                def samplesheet = new File("${outputDir}/samplesheet.csv")
+                samplesheet.parentFile.mkdirs()
+                samplesheet.text = [
+                    "sample,lane,fastq",
+                    "S1,L1,${baseDir}/tests/data/S1_L1.fastq",
+                ].join("\n") + "\n"
+
+                input           = samplesheet.toString()
+                outdir          = "${outputDir}/results"
+                genotyping_mode = "strict"
+            }
+        }
+
+        then {
+            assert workflow.failed
+            assert workflow.trace.tasks().size() == 0
+            assert (workflow.stdout + workflow.stderr).any {
+                it.contains("--genotyping_mode strict needs --negative_cells") &&
+                it.contains("every target's null would be 1")
+            }
+        }
+
+    }
+
+    test("strict mode with min_mut_umis 2 warns and the run continues") {
+
+        when {
+            params {
+                def samplesheet = new File("${outputDir}/samplesheet.csv")
+                samplesheet.parentFile.mkdirs()
+                samplesheet.text = [
+                    "sample,lane,fastq",
+                    "S1,L1,${baseDir}/tests/data/S1_L1.fastq",
+                ].join("\n") + "\n"
+                def negatives = new File("${outputDir}/negative_cells.csv")
+                negatives.text = "sample,cell\nS1,AAACCCAAGAAACACT\n"
+
+                input           = samplesheet.toString()
+                outdir          = "${outputDir}/results"
+                genotyping_mode = "strict"
+                negative_cells  = negatives.toString()
+                min_mut_umis    = 2
+            }
+        }
+
+        then {
+            assert workflow.success
+            assert (workflow.stdout + workflow.stderr).any {
+                it.contains("--genotyping_mode strict with --min_mut_umis 2 was never measured")
+            }
+        }
+
+    }
+
     test("a parameter out of bounds fails validation") {
 
         when {

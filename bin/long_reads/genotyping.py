@@ -1,6 +1,7 @@
 #!/usr/bin/python
 
 import argparse
+import sys
 
 import numpy as np
 import pandas as pd
@@ -117,6 +118,78 @@ def read_negative_cells(path, sample=None):
     if sample is not None:
         negatives = negatives[negatives["sample"] == sample]
     return set(negatives["cell"].dropna())
+
+
+class NegativeControlError(ValueError):
+    """The run's negative-control cells cannot support its genotyping mode."""
+
+
+def check_negative_cells(negative_cells, cells, mode, sample=None):
+    """
+    Check that the negative-control cells listed for a sample match its cells.
+
+    --negative_cells is matched on exact barcode strings, so a list in another
+    barcode format (e.g. with a -1 suffix) matches no cell, and c_s = 0 at
+    every target. Strict mode then has c_ub = 1 and P_null = 1 at every target,
+    so zero matched cells is an error there; relaxed mode keeps c_s = 0 and
+    warns.
+
+    Parameters:
+        negative_cells (set): Barcodes listed for the sample, from read_negative_cells.
+        cells (iterable): Cell barcodes of the sample's counts.
+        mode (str): 'relaxed' or 'strict'.
+        sample (str or None): Sample name, for the message.
+
+    Returns:
+        Tuple[int, List[str]]: The number of listed cells found among the
+            sample's cells, and the warnings (empty when some matched).
+
+    Raises:
+        NegativeControlError: strict mode and no listed cell matched.
+    """
+    matched = len(set(negative_cells) & set(cells))
+    if matched:
+        return matched, []
+    who = f"sample {sample}" if sample is not None else "the sample"
+    if negative_cells:
+        problem = (
+            f"--negative_cells matched 0 of the {len(negative_cells)} negative-control "
+            f"cells listed for {who}: check that the barcode format (e.g. a -1 suffix) "
+            f"matches the cell barcodes of the counts"
+        )
+    else:
+        problem = (
+            f"--negative_cells lists no cells for {who}: check that its sample column "
+            f"matches the sample name of the samplesheet"
+        )
+    if mode == "strict":
+        raise NegativeControlError(
+            f"{problem}. Strict mode stops here: without negative-control cells "
+            f"every target's null would be 1."
+        )
+    return 0, [f"{problem}. Relaxed mode goes on with c_s = 0 at every target."]
+
+
+def mode_warnings(mode, min_mut_umis):
+    """
+    Warn about a genotyping mode run outside the setting it was scored at.
+
+    Strict mode (v3-ub) was scored at m_min = 1 only: with min_mut_umis > 1 it
+    runs, but its guarantee and cost were never measured.
+
+    Parameters:
+        mode (str): 'relaxed' or 'strict'.
+        min_mut_umis (int): m_min of the run.
+
+    Returns:
+        List[str]: The warnings, empty for a measured combination.
+    """
+    if mode == "strict" and min_mut_umis > 1:
+        return [
+            f"strict mode with min_mut_umis = {min_mut_umis} was never measured: "
+            f"v3-ub was scored at m_min = 1, so its guarantee and cost may not hold."
+        ]
+    return []
 
 
 def target_id(chrom, start, ref, alt):
@@ -573,8 +646,30 @@ def main():
     args = _parse_args()
 
     negative_cells = read_negative_cells(args.negative_cells, args.sample)
+    counts = pd.read_csv(args.input)
+    # Relaxed mode without --negative_cells is the documented c_s = 0 run: no check
+    warnings, match_lines = [], []
+    if args.negative_cells is None and args.genotyping_mode == "strict":
+        sys.exit(
+            "ERROR: strict mode needs --negative_cells: without negative-control "
+            "cells every target's null would be 1."
+        )
+    if args.negative_cells is not None:
+        try:
+            matched, warnings = check_negative_cells(
+                negative_cells, counts["barcode"], args.genotyping_mode, args.sample
+            )
+        except NegativeControlError as error:
+            sys.exit(f"ERROR: {error}")
+        who = f"sample {args.sample}" if args.sample is not None else "the sample"
+        match_lines = [
+            f"Negative-control cells matched: {matched} of {len(negative_cells)} listed for {who}"
+        ]
+    warnings += mode_warnings(args.genotyping_mode, args.min_mut_umis)
+    for warning in warnings:
+        print(f"WARNING: {warning}", file=sys.stderr)
     table, targets = call_targets(
-        pd.read_csv(args.input), args.error_floor, args.min_mut_umis,
+        counts, args.error_floor, args.min_mut_umis,
         args.snv_min_base_quality, negative_cells, args.genotyping_mode,
     )
     table.to_csv(args.output, index=False)
@@ -583,6 +678,8 @@ def main():
     # collect statistics
     lines = (
         [f"Genotyping mode: {args.genotyping_mode}"]
+        + [f"Warning: {warning}" for warning in warnings]
+        + match_lines
         + summarise(table)
         + summarise_calls(table, targets, args.min_mut_umis)
         + summarise_contamination(table, targets)

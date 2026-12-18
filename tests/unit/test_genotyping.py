@@ -574,7 +574,12 @@ def test_cli_log_keeps_the_existing_lines_then_summarises_the_calls(tmp_path):
 
 @pytest.mark.parametrize("mode", ["relaxed", "strict"])
 def test_cli_log_opens_with_the_genotyping_mode(tmp_path, mode):
-    run_cli(tmp_path, "--genotyping_mode", mode)
+    # Strict mode needs negative-control cells (#143)
+    (tmp_path / "negative.csv").write_text("sample,cell\nS1,c2\n")
+    run_cli(
+        tmp_path, "--genotyping_mode", mode,
+        "--negative_cells", "negative.csv", "--sample", "S1",
+    )
 
     assert (tmp_path / "genotype.log").read_text().splitlines()[0] == f"Genotyping mode: {mode}"
 
@@ -1060,3 +1065,130 @@ def test_cli_negative_cells_of_another_sample_are_ignored(tmp_path):
     )
 
     assert target_lines[1].split(",")[TARGET_COLUMNS.index("n_neg_cells")] == "0"
+
+
+# Negative-control match checks (#143): a --negative_cells list that matches no
+# cell of the sample (a barcode format such as a -1 suffix, or a sample name
+# that differs from the samplesheet) is an error in strict mode and a warning
+# in relaxed mode
+
+
+def run_cli_unchecked(tmp_path, *extra):
+    """run_cli without check=True: the completed process, for its exit code and stderr."""
+    collapsed(
+        snv("c1", 2, 3, 0),
+        ("chrF", 1602, "T", "-T", "HP", 1, 1, 0, "c1"),
+        snv("c2", 2, 1, 0),
+    ).to_csv(tmp_path / "counts.tsv", index=False)
+    return subprocess.run(
+        [
+            sys.executable, str(Path(gt.__file__)),
+            "--input", "counts.tsv",
+            "--output", "S1.csv",
+            "--targets_output", "S1_targets.csv",
+            *extra,
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_cli_strict_mode_with_negatives_in_another_barcode_format_fails(tmp_path):
+    (tmp_path / "negative.csv").write_text("sample,cell\nS1,c2-1\n")
+    result = run_cli_unchecked(
+        tmp_path, "--negative_cells", "negative.csv", "--sample", "S1",
+        "--genotyping_mode", "strict",
+    )
+
+    assert result.returncode != 0
+    assert "matched 0 of the 1 negative-control cells listed for sample S1" in result.stderr
+    assert "barcode format" in result.stderr
+    assert not (tmp_path / "S1.csv").exists()
+
+
+def test_cli_strict_mode_with_negatives_of_another_sample_name_fails(tmp_path):
+    (tmp_path / "negative.csv").write_text("sample,cell\nS1_E,c2\n")
+    result = run_cli_unchecked(
+        tmp_path, "--negative_cells", "negative.csv", "--sample", "S1",
+        "--genotyping_mode", "strict",
+    )
+
+    assert result.returncode != 0
+    assert "--negative_cells lists no cells for sample S1" in result.stderr
+    assert "sample column" in result.stderr
+
+
+def test_cli_strict_mode_without_negative_cells_fails(tmp_path):
+    result = run_cli_unchecked(tmp_path, "--genotyping_mode", "strict")
+
+    assert result.returncode != 0
+    assert "every target's null would be 1" in result.stderr
+
+
+def test_cli_relaxed_mode_with_unmatched_negatives_warns_and_keeps_the_calls(tmp_path):
+    without = run_cli(tmp_path)
+    (tmp_path / "negative.csv").write_text("sample,cell\nS1,c2-1\n")
+    result = run_cli_unchecked(
+        tmp_path, "--negative_cells", "negative.csv", "--sample", "S1",
+    )
+
+    assert result.returncode == 0
+    assert "WARNING: --negative_cells matched 0 of the 1" in result.stderr
+    log = (tmp_path / "genotype.log").read_text().splitlines()
+    assert log[0] == "Genotyping mode: relaxed"
+    assert log[1].startswith("Warning: --negative_cells matched 0 of the 1")
+    assert "c_s = 0 at every target" in log[1]
+    # c_s = 0, as without the file: identical tables
+    assert (
+        (tmp_path / "S1.csv").read_text().splitlines(),
+        (tmp_path / "S1_targets.csv").read_text().splitlines(),
+    ) == without
+
+
+def test_cli_relaxed_mode_without_negative_cells_warns_nothing(tmp_path):
+    result = run_cli_unchecked(tmp_path)
+
+    assert result.returncode == 0
+    assert result.stderr == ""
+    assert not any(
+        line.startswith("Warning:")
+        for line in (tmp_path / "genotype.log").read_text().splitlines()
+    )
+
+
+def test_cli_log_reports_how_many_listed_negatives_matched_the_sample(tmp_path):
+    # c2 is in the counts, c9 is not
+    (tmp_path / "negative.csv").write_text("sample,cell\nS1,c2\nS1,c9\nS2,c1\n")
+    run_cli(tmp_path, "--negative_cells", "negative.csv", "--sample", "S1")
+
+    log = (tmp_path / "genotype.log").read_text().splitlines()
+    assert log[1] == "Negative-control cells matched: 1 of 2 listed for sample S1"
+    assert log[2] == "Total number of cells: 2"
+
+
+def test_cli_strict_mode_with_min_mut_umis_2_warns_and_runs(tmp_path):
+    (tmp_path / "negative.csv").write_text("sample,cell\nS1,c2\n")
+    result = run_cli_unchecked(
+        tmp_path, "--negative_cells", "negative.csv", "--sample", "S1",
+        "--genotyping_mode", "strict", "--min_mut_umis", "2",
+    )
+
+    assert result.returncode == 0
+    assert "WARNING: strict mode with min_mut_umis = 2 was never measured" in result.stderr
+    log = (tmp_path / "genotype.log").read_text().splitlines()
+    assert log[1].startswith("Warning: strict mode with min_mut_umis = 2 was never measured")
+    assert "m_min = 1" in log[1]
+    assert (tmp_path / "S1.csv").exists()
+
+
+@pytest.mark.parametrize("extra", [["--min_mut_umis", "1"], ["--min_mut_umis", "2", "--genotyping_mode", "relaxed"]])
+def test_cli_measured_mode_and_min_mut_umis_combinations_do_not_warn(tmp_path, extra):
+    (tmp_path / "negative.csv").write_text("sample,cell\nS1,c2\n")
+    result = run_cli_unchecked(
+        tmp_path, "--negative_cells", "negative.csv", "--sample", "S1",
+        "--genotyping_mode", "strict", *extra,
+    )
+
+    assert result.returncode == 0
+    assert result.stderr == ""

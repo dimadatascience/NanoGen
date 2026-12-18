@@ -1,6 +1,6 @@
 # Report (A): QC of UMI collapse and genotyping, aggregate summary ([#159](https://github.com/dimadatascience/NanoGen/issues/159), map #106)
 
-Aggregate numbers only; targets as T1…Tn. Built by `docs/research/report-a/build149.py` from the same inputs as the HTML report (HPC `q149_report/out/report_A.html`, build `a9f45c8`). Design: #149. Descriptive: no pass bar, no verdict, no pick between v3 and v3-ub.
+Aggregate numbers only; targets as T1…Tn. Built by `docs/research/report-a/build149.py` from the same inputs as the HTML report (HPC `q149_report/out/report_A.html`, build `e2534c7`). Design: #149. Descriptive: no pass bar, no verdict, no pick between v3 and v3-ub.
 
 Quoted, not re-adjudicated: [confirmation verdict @ c637110](https://github.com/dimadatascience/NanoGen/blob/c637110/docs/research/confirmation-verdict.md) §1, rule 4: neither contender is confirmed; v3 stays provisional (pooled O/E 1.66); v3-ub passes calibration (O/E 0.63) but loses 11.2 % of gated tumour calls.
 

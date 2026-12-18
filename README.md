@@ -94,7 +94,7 @@ params.outdir
 | `c_s` | Contamination rate of the target, as in `sample_targets.csv`; 0 without `--negative_cells` |
 | `P_null` | `P_s` + `c_s`, capped at 1: the probability that a UMI of a cell without the mutation reads MUT, used for the call |
 | `p` | Binomial upper tail P(X ≥ MUT), X ~ Bin(MUT + WT, `P_null`): the probability of at least this many MUT UMIs if the cell is WT. Empty (NaN) when MUT + WT = 0 |
-| `genotype` | Call: `MUT` if MUT ≥ `min_mut_umis` and p < 0.1; `WT` if MUT = 0 and WT ≥ 2, or MUT ≥ `min_mut_umis` and p ≥ 0.9; empty (NA) when undetermined |
+| `genotype` | Call: `MUT` if MUT ≥ `min_mut_umis` and p < 0.1; `WT` if MUT = 0 and WT ≥ 2, or MUT ≥ `min_mut_umis` and p ≥ 0.9; otherwise an NA call (empty): when the UMIs don't decide, and at every cell of an uninformative target (`P_null` = 1), where no cell is WT |
 | `het_detect_lb` | For WT calls, 1 − 0.5^WT: a lower bound on the probability that a heterozygous cell would have shown a MUT UMI. Empty otherwise |
 | `negative_control` | `True` for a cell listed in `--negative_cells`; such cells are called like any other |
 
@@ -117,6 +117,7 @@ params.outdir
 | `n_neg_mut` | MUT UMIs of the negative-control cells at the target |
 | `c_s` | Contamination rate `n_neg_mut` / `n_neg_umis`; 0 when `n_neg_umis` = 0, including without `--negative_cells`. A 0 from few negative UMIs is a weak estimate, not evidence of no contamination |
 | `P_null` | `P_s` + `c_s`, capped at 1 |
+| `null_status` | Why the null may reach 1, the same in both modes: `no_negatives` (`n_neg_umis` = 0), `all_negatives_mut` (`n_neg_mut` = `n_neg_umis` > 0) or `ok`. A target with `P_null` = 1 is uninformative: every call there is NA. In relaxed mode a `no_negatives` target keeps `P_null` = `P_s` and stays informative |
 | `min_base_qual` | Base-quality filter applied to the target's reads: `--snv_min_base_quality` at an SNV, 0 at an indel |
 | `wt_reads` | Usable reads of the WT-labelled clusters over all cells. Indel diagnostic: empty (NaN) for an SNV |
 | `wt_altlike_reads` | ALT-like reads: of `wt_reads`, the reads matching the alt by the tolerant match, showing WT→ALT leakage at a repeat. Empty for an SNV |
@@ -141,7 +142,7 @@ params.outdir
   - the median and minimum `het_detect_lb` over WT calls
   - the targets at the error floor ε, their number out of all targets and their IDs
   - the `min_mut_umis` value used
-  - the number of negative-control cells, the targets with `c_s` > 0 and their `c_s`, and the MUT calls left in negative-control cells
+  - the number of negative-control cells, the targets with `c_s` > 0 and their `c_s`, the uninformative targets (`P_null` = 1, every call NA) with their `null_status`, and the MUT calls left in negative-control cells
 
   A statistic over no calls is reported as `nan`.
 

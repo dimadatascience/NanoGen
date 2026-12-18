@@ -70,7 +70,9 @@ def alarms(M, N):
             f"SR UMIs at median-SR>=2 targets: {r['sr_common']:.0f}", d, r["lo"] > d, "short-read anchor + v1")
     # U3: headline at SNVs, supporting at indels, per version
     for _, r in sel(T, metric="U3", arm="excess_strict", ver=["v1", "v2"]).iterrows():
-        d = max(0.02, dnoise(N, "U3", "excess_strict", r["vc"], "v1")) if r["ver"] == "v1" else 0.02
+        # PALM14E has no MR target, so its seed pair has no U3 reference arm: the v1 floor comes from the test arm
+        d = max(0.02, dnoise(N, "U3", "excess_strict", r["vc"], "v1") or dnoise(N, "U3", "test_strict", r["vc"], "v1")) \
+            if r["ver"] == "v1" else 0.02
         ev = np.isfinite(r["est"]) and r.get("clusters_test", 0) >= 1000 and r.get("clusters_ref", 0) >= 1000
         add(r, "headline" if r["vc"] == "SNV" else "supporting", f"U3 allele purity ({r['ver']})", ev,
             f"clusters test {r.get('clusters_test', 0):.0f} / ref {r.get('clusters_ref', 0):.0f}", d, r["lo"] > d,
@@ -102,7 +104,8 @@ def alarms(M, N):
             a = A[(A["sample"] == S) & (A["vc"] == vc)]
             om = a[a["alarm"].str.startswith("U2 over-merge")]["evaluable"].any()
             u6 = a[a["alarm"].str.startswith("U6")]["evaluable"].any()
-            if len(a) and not om and not u6:
+            has_targets = a["alarm"].str.startswith("U6").any()  # U6 rows exist only where the class has clusters
+            if has_targets and not om and not u6:
                 G.append(dict(sample=S, vc=vc, note="no over-merge guard evaluable"))
     return A, pd.DataFrame(G)
 

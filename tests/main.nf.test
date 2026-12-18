@@ -164,10 +164,11 @@ nextflow_pipeline {
 
         then {
             assert workflow.success
-            assert (workflow.stdout + workflow.stderr).any {
-                it.contains("--baseline_error is retired and its value is ignored: renamed; use --error_floor instead.")
-            }
-            assert !(workflow.stdout + workflow.stderr).any { it.contains("Found unexpected parameters") }
+            // Warnings are read from nextflow.log: without --verbose, nf-test runs
+            // `nextflow -quiet`, which keeps log.warn off stdout and stderr (#150)
+            def nextflowLog = new File("${metaDir}/nextflow.log").text
+            assert nextflowLog.contains("--baseline_error is retired and its value is ignored: renamed; use --error_floor instead.")
+            assert !nextflowLog.contains("Found unexpected parameters")
         }
 
     }
@@ -223,9 +224,8 @@ nextflow_pipeline {
 
         then {
             assert workflow.success
-            assert (workflow.stdout + workflow.stderr).any {
-                it.contains("--genotyping_mode strict with --min_mut_umis 2 was never measured")
-            }
+            // Read from nextflow.log, as in the retired-parameter test (#150)
+            assert new File("${metaDir}/nextflow.log").text.contains("--genotyping_mode strict with --min_mut_umis 2 was never measured")
         }
 
     }

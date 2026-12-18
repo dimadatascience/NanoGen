@@ -1,8 +1,16 @@
 # Report (A): QC of UMI collapse and genotyping, aggregate summary ([#159](https://github.com/dimadatascience/NanoGen/issues/159), map #106)
 
-Aggregate numbers only; targets as T1…Tn. Built by `docs/research/report-a/build149.py` from the same inputs as the HTML report (HPC `q149_report/out/report_A.html`, build `184a226`). Design: #149. Descriptive: no pass bar, no verdict, no pick between v3 and v3-ub.
+Aggregate numbers only; targets as T1…Tn. Built by `docs/research/report-a/build149.py` from the same inputs as the HTML report (HPC `q149_report/out/report_A.html`, build `a9f45c8`). Design: #149. Descriptive: no pass bar, no verdict, no pick between v3 and v3-ub.
 
 Quoted, not re-adjudicated: [confirmation verdict @ c637110](https://github.com/dimadatascience/NanoGen/blob/c637110/docs/research/confirmation-verdict.md) §1, rule 4: neither contender is confirmed; v3 stays provisional (pooled O/E 1.66); v3-ub passes calibration (O/E 0.63) but loses 11.2 % of gated tumour calls.
+
+## In short
+
+- The new UMI grouping (v2, shared by v3 and v3-ub) does not split molecules, and the short-read check finds almost no wrong merges.
+- Two UMI-layer flags. U3: some clusters hold both alleles, equally under v1 and v2, so grouping is not the cause. U6: more wide v2 clusters than chance, most likely single molecules with many UMI errors; unchecked in the three AML patients.
+- Two call-layer flags, both v1→v3: v3 turns many of v1's tumour MUT calls into WT (4/5), and removes calls from tumour and control cells at similar rates (3/5). v1 calls 1.7–4.2 times as many MUT cells as v3, and C2 finds no sign that the lost calls were real.
+- v3→v3-ub fires no alarm. It mostly turns calls into NA; 14 go to WT, all through the old p ≥ 0.9 rule.
+- k_min = 3. No SNV WT call from the old p ≥ 0.9 rule passes the test that replaces it.
 
 ## Every headline alarm (fired / evaluable patients)
 
@@ -10,27 +18,27 @@ Re-derived from the alarm tables and asserted equal to [umi-qc.md @ 20d0f27](htt
 
 | layer | alarm (rule) | comparison | fired / evaluable | fired in | state | post-hoc reading |
 |---|---|---|---|---|---|---|
-| UMI | U1 over-split: v2 excess over the cross-cell null > 0.02 | v2 vs cross-cell null | 0/8 | – | quiet | As expected: v2 excess ≤ 0.012 everywhere. |
-| UMI | U2 over-split: v2 fraction > 0.10 | v2, short-read anchor | 0/5 | – | quiet | As expected (PALM patients only). |
-| UMI | U2 over-merge: (v2 − v1) − allowance > 0.02 | v2 vs v1, short-read anchor | 0/5 | – | quiet | Quiet; v2 over-merge ≤ 0.016. |
-| UMI | U3 allele purity at SNVs: excess over reference > 0.02 | v1 vs negative-control reference | 2/4 | PALM11E, PALM21E | QC flag | Equal under v1 and v2; reference not error-only in PALM07E, PALM21E. |
-| UMI | U3 allele purity at SNVs | v2 vs negative-control reference | 1/1 | PALM21E | alarm fired, below the flag rule | Fires in its only evaluable patient. |
-| UMI | U6 cluster diameter > 4: v2 excess over chance > 0.01, headline strata | v2 vs chance collisions | 4/4 | PALM14E, AML4, AML5, sAML1 | QC flag | Observed side includes within-molecule error chains. |
-| UMI | C6 indel own-ALT − strict-ALT > 0.02 | v1, indels | 0/2 | – | quiet | Quiet (0.000). |
-| UMI | C6 | v2, indels | 0/0 | – | not evaluable | Too few negative-control v2 molecules. |
-| call | C1 tumour MUT→WT at clonal targets > max(0.02, δ_noise) | v1→v3 | 4/5 | PALM08E, PALM11E, PALM14E, AML5 | QC flag | v1 is not ground truth; C2 says the losses are not hidden tumour calls. |
-| call | C1 tumour MUT→WT | v3→v3-ub | 0/5 | – | quiet | Quiet; 14 MUT→WT moves in all (PALM08E 13, sAML1 1), via the p ≥ 0.9 clause. |
-| call | C1 removal selectivity (negative ÷ tumour) CI wholly < 2 | v1→v3 | 3/5 | PALM11E, AML5, sAML1 | QC flag | Removal not concentrated in negative-control cells. |
-| call | C1 removal selectivity | v3→v3-ub | 0/0 | – | not evaluable | Too few negative-control v3 MUT calls. |
-| call | C2 cross-target MH OR CI wholly > 1.5 | v1→v3 | 0/4 | – | quiet | MH OR 0.76–0.91: lost calls are not hidden tumour calls. |
-| call | C2 cross-target MH OR CI wholly > 1.5 | v3→v3-ub | 0/4 | – | quiet | Quiet; PALM14E OR 1.61 falls to 0.93 without the phased locus. |
-| call | C10a class ratio (LP ÷ MR) CI wholly > 2 | v1 | 1/4 | PALM11E | alarm fired, below the flag rule | Fires in PALM11E only (below the flag rule). |
-| call | C10a class ratio (LP ÷ MR) CI wholly > 2 | v3 | 0/3 | – | quiet | Quiet. |
-| call | C10b v3→v3-ub tumour removal, LP − MR > 0.05 | v3→v3-ub | 0/3 | – | quiet | Quiet. |
-| call | C7 mixture π vs WES CCF | v1 counts | 0/3 | – | quiet | Quiet, but weak power (π/ρ trade-off). |
-| call | C7 mixture π vs WES CCF | v3 counts | 0/3 | – | quiet | Quiet, but weak power (π/ρ trade-off). |
+| UMI | U1 over-split: v2 excess over the cross-cell null > 0.02 | v2 vs cross-cell null | 0/8 | – | quiet | v2 does not split molecules (excess ≤ 0.012). |
+| UMI | U2 over-split: v2 fraction > 0.10 | v2, short-read anchor | 0/5 | – | quiet | v2 agrees with the short-read UMIs (PALM patients only). |
+| UMI | U2 over-merge: (v2 − v1) − allowance > 0.02 | v2 vs v1, short-read anchor | 0/5 | – | quiet | Almost no wrong merges (≤ 0.016). |
+| UMI | U3 allele purity at SNVs: excess over reference > 0.02 | v1 vs negative-control reference | 2/4 | PALM11E, PALM21E | QC flag | Same under v1 and v2, so not caused by grouping. The reference is unreliable in PALM07E and PALM21E. |
+| UMI | U3 allele purity at SNVs | v2 vs negative-control reference | 1/1 | PALM21E | fired, too few patients for a flag | Only PALM21E can be evaluated. |
+| UMI | U6 cluster diameter > 4: v2 excess over chance > 0.01, headline strata | v2 vs chance collisions | 4/4 | PALM14E, AML4, AML5, sAML1 | QC flag | Probably single molecules with many UMI errors. Unchecked in the AML patients. |
+| UMI | C6 indel own-ALT − strict-ALT > 0.02 | v1, indels | 0/2 | – | quiet | No difference (0.000). |
+| UMI | C6 | v2, indels | 0/0 | – | not evaluable | Too few control-cell molecules to test. |
+| call | C1 tumour MUT→WT at clonal targets > max(0.02, δ_noise) | v1→v3 | 4/5 | PALM08E, PALM11E, PALM14E, AML5 | QC flag | v1 over-calls; C2 finds no sign that the lost calls were real. |
+| call | C1 tumour MUT→WT | v3→v3-ub | 0/5 | – | quiet | Below threshold. 14 calls move to WT (PALM08E 13, sAML1 1). |
+| call | C1 removal selectivity (negative ÷ tumour) CI wholly < 2 | v1→v3 | 3/5 | PALM11E, AML5, sAML1 | QC flag | v3 removes calls from tumour and control cells at similar rates. |
+| call | C1 removal selectivity | v3→v3-ub | 0/0 | – | not evaluable | Too few control-cell MUT calls to test. |
+| call | C2 cross-target MH OR CI wholly > 1.5 | v1→v3 | 0/4 | – | quiet | OR 0.76–0.91: the lost calls look like noise, not tumour. |
+| call | C2 cross-target MH OR CI wholly > 1.5 | v3→v3-ub | 0/4 | – | quiet | PALM14E 1.61; 0.93 without the phased locus T3–T5. |
+| call | C10a class ratio (LP ÷ MR) CI wholly > 2 | v1 | 1/4 | PALM11E | fired, too few patients for a flag | PALM11E only. |
+| call | C10a class ratio (LP ÷ MR) CI wholly > 2 | v3 | 0/3 | – | quiet | Nothing fired. |
+| call | C10b v3→v3-ub tumour removal, LP − MR > 0.05 | v3→v3-ub | 0/3 | – | quiet | Nothing fired. |
+| call | C7 mixture π vs WES CCF | v1 counts | 0/3 | – | quiet | Nothing fired, but the test has little power. |
+| call | C7 mixture π vs WES CCF | v3 counts | 0/3 | – | quiet | Nothing fired, but the test has little power. |
 
-**Over-correction under v3-ub.** v3→v3-ub moves 14 tumour MUT calls at clonal targets to WT (PALM08E 13, sAML1 1); all are p ≥ 0.9-clause calls (counts are identical between v3 and v3-ub) and none survives the het-exclusion test. All other removal goes to NA: 0.007–0.409 of v3 tumour MUT calls at clonal targets (fixed-weight, per patient). This corrects call-qc.md @ 550414a (“moves no tumour MUT call to WT”); C1 v3→v3-ub stays 0/5.
+**Does v3-ub over-correct?** v3-ub moves 14 tumour MUT calls at clonal targets to WT (PALM08E 13, sAML1 1), under the alarm threshold everywhere (0/5). Read counts are the same in v3 and v3-ub, so these come from the old p ≥ 0.9 WT rule, and none passes the het-exclusion test that replaces it. Every other call v3-ub removes becomes NA: 0.007–0.409 of v3 tumour MUT calls at clonal targets, depending on the patient. call-qc.md @ 550414a says no call moves to WT; that is wrong.
 
 ## U3 reference arm (ticket 157, post hoc, v1 strict)
 

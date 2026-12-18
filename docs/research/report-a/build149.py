@@ -760,19 +760,14 @@ def main():
 
     # 4. call layer
     add('<section id="call"><h2>3. Call layer</h2>'
-        '<p>How do the MUT, WT and NA calls change from one version to the next?</p>'
+        '<p>How do the MUT, WT and NA calls change from one version to the next, and do the newer versions remove real tumour calls? Two steps are compared: v1→v3 and v3→v3-ub.</p>'
         f'<p class="muted">Computed in {link("Call-layer QC: compute the frozen catalogue and the k_min inputs", 113)}; summary <a href="{GH}/blob/{CALL_MD_SHA}/docs/research/call-qc.md">call-qc.md @ {CALL_MD_SHA}</a>. '
         f'v1 numbers carry their run-to-run noise (δ_noise) from the two PALM14E runs, drawn as a grey band around 0 (tumour MUT→WT: SNV {dn_c1["SNV"]:.4f}, indel {dn_c1["indel"]:.4f}).</p>')
     r1 = frows(ca, "C1 tumour MUT->WT", "v1>v3", delta=lambda vc: dn_c1[vc])
     r2 = frows(ca, "C1 tumour MUT->WT", "v3>ub")
-    add('<h3 id="c1">C1: how many tumour MUT calls become WT?</h3><p>At clonal targets, nearly every tumour cell should be mutant. A high MUT→WT rate means the newer version may be missing real mutations.</p>' + EXPLAIN['C1'] + ''
+    add('<h3 id="c1">C1: how many tumour MUT calls become WT?</h3>' + EXPLAIN['C1']
         + fig_block("C1 v1→v3, fixed-weight (limit: max(0.02, δ_noise))", r1, 0.02, "share of earlier tumour MUT calls moved to WT", missing_note(r1) + " They have no clonal target.")
         + fig_block("C1 v3→v3-ub, fixed-weight (limit 0.02)", r2, 0.02, "share of v3 tumour MUT calls moved to WT", missing_note(r2)))
-    c2r = [frows(ca, "C2 cross-target OR", v, vc_order=("all",)) for v in ("v1>v3", "v3>ub")]
-    add('<h3 id="c2">C2: were the lost calls real?</h3><p>If a lost call\'s cell is mutant at another clonal target more often than a kept call\'s cell, the lost calls were probably real (limit: OR 1.5).</p>' + EXPLAIN['C2'] + ''
-        + fig_block("C2 v1→v3, Mantel–Haenszel OR (over the limit if the whole CI is above 1.5)", c2r[0], 1.5, "Mantel–Haenszel OR (log scale)", log=True)
-        + fig_block("C2 v3→v3-ub", c2r[1], 1.5, "Mantel–Haenszel OR (log scale)", log=True,
-                    note="PALM14E v3→v3-ub is 0.93 when pairs inside the phased locus T3–T5 are left out."))
     c1tab = []
     for s in POOL:
         for vc in ("SNV", "indel"):
@@ -780,16 +775,23 @@ def main():
             if len(g):
                 g = g.iloc[0]
                 c1tab.append([f"{disp(s)} · {vc}", ci(g.est, g.lo, g.hi), f(g.nat), f(dn_c1[vc], 4), "over the limit" if tf(g.fired) else ("within the limit" if tf(g.evaluable) else "not enough data"), esc(g.eval_basis)])
-    add('<div class="posthoc"><div class="phl">Post-hoc reading (not pre-registered)</div>'
-        '<p>v1 is not ground truth. On these BAMs v1 calls 1.7–4.2 times as many MUT cells as v3 (ticket 109). '
-        f'C2 finds no sign that the lost calls were real: a lost call\'s cell is less often mutant elsewhere than a kept call\'s cell (OR {or_rng}, every CI reaching below 1.5).</p>'
-        '<p>PALM11E\'s 0.60 comes from T1, its clonal indel. v1 is unstable there between BAMs (44 → 2,453 MUT cells), and v3 calls it NA everywhere. The v1 numbers come from q109 run 1.</p></div>'
-        + table(["stratum", "v1→v3 fixed-weight [95 % CI]", "natural", "δ_noise", "result", "basis"], c1tab))
+    add('<p>C1 v1→v3 per patient and class, with the natural (unweighted) rate beside it. v1 numbers come from q109 run 1.</p>'
+        + table(["stratum", "v1→v3 fixed-weight [95 % CI]", "natural", "δ_noise", "result", "basis"], c1tab) + '<div class="posthoc"><div class="phl">What the evidence suggests (post-hoc reading, not pre-registered)</div>' + '<p>v3 turns many of v1\'s tumour MUT calls into WT: over the limit in 4 of 5 patients (PALM08E, PALM11E, PALM14E, AML5). '
+          'This alone does not show that v3 misses real mutations. v1 is not ground truth: on these BAMs it calls 1.7 to 4.2 times as many MUT cells as v3 (ticket 109), and C2 below finds no sign that the lost calls were real. '
+          'PALM11E\'s T1, its clonal indel, is unstable under v1 between BAMs (44 → 2,453 MUT cells), and v3 calls it NA everywhere.</p>' + f'<p>v3→v3-ub is within the limit in all 5 patients: only {ub_wt_total} calls move to WT ({ub_wt_where}).</p>' + '</div>')
+    c2r = [frows(ca, "C2 cross-target OR", v, vc_order=("all",)) for v in ("v1>v3", "v3>ub")]
+    add('<h3 id="c2">C2: were the lost calls real?</h3>' + EXPLAIN['C2']
+        + fig_block("C2 v1→v3, Mantel–Haenszel OR (over the limit if the whole CI is above 1.5)", c2r[0], 1.5, "Mantel–Haenszel OR (log scale)", log=True)
+        + fig_block("C2 v3→v3-ub", c2r[1], 1.5, "Mantel–Haenszel OR (log scale)", log=True,
+                    note="PALM14E v3→v3-ub is 0.93 when pairs inside the phased locus T3–T5 are left out.") + '<div class="posthoc"><div class="phl">What the evidence suggests (post-hoc reading, not pre-registered)</div>' + f'<p>The tumour calls v3 removed from v1 look like noise, not missed mutations: a lost call\'s cell is less often mutant at another clonal target than a kept call\'s cell (OR {or_rng}, below 1, every CI reaching below 1.5). '
+          'For v3→v3-ub no patient is over the limit. PALM14E is highest at 1.61, and falls to 0.93 when pairs inside its phased locus T3–T5 are left out.</p>' + '</div>')
     rs1 = frows(ca, "C1 selectivity", "v1>v3")
     rs2 = frows(ca, "C1 selectivity", "v3>ub")
-    add('<h3>C1 selectivity: are removals aimed at false calls?</h3><p>Calls in control cells are false, calls in tumour cells mostly real. A good filter removes far more from control cells: the ratio should be at least 2.</p>' + EXPLAIN['SEL'] + ''
+    add('<h3>C1 selectivity: are removals aimed at false calls?</h3>' + EXPLAIN['SEL']
         + fig_block("C1 selectivity v1→v3 (over the limit if the whole CI is below 2)", rs1, 2.0, "control-cell removal ÷ tumour removal (log scale)", log=True)
-        + fig_block("C1 selectivity v3→v3-ub (needs at least 30 control-cell MUT calls under v3)", rs2, 2.0, "ratio (log scale)", log=True))
+        + fig_block("C1 selectivity v3→v3-ub (needs at least 30 control-cell MUT calls under v3)", rs2, 2.0, "ratio (log scale)", log=True) + '<div class="posthoc"><div class="phl">What the evidence suggests (post-hoc reading, not pre-registered)</div>' + '<p>v3\'s removals are not concentrated in control cells: in 3 of 5 patients (PALM11E, AML5, sAML1) v3 removes v1\'s MUT calls from control and tumour cells at similar rates. '
+          'Read with C2, the tumour calls it removes also look like noise, so v3 is removing noise from both groups rather than missing tumour mutations. '
+          'For v3→v3-ub no patient has enough control-cell MUT calls to test.</p>' + '</div>')
     panels = []
     cats = [("MUT", "kept MUT", "series-1"), ("WT", "MUT→WT", "series-2"), ("NA", "MUT→NA", "series-3")]
     tvr = []
@@ -804,15 +806,17 @@ def main():
         + stacked(panels, cats) + tview(["transition", "patient", "kept MUT", "MUT→WT", "MUT→NA"], tvr) + "</figure>")
     natab = [[disp(s), ci(r_.est, r_.lo, r_.hi), f"{int(r_.num)}/{int(r_.den)}", f"{int(ub_wt[s])}"] for s, r_ in na_fw.items()]
     add('<p>v3→v3-ub per patient: the share of v3 tumour MUT calls at clonal targets that become NA (fixed-weight), and how many become WT.</p>'
-        + table(["patient", "MUT→NA fixed-weight [95 % CI]", "MUT→NA count", "MUT→WT count"], natab))
+        + table(["patient", "MUT→NA fixed-weight [95 % CI]", "MUT→NA count", "MUT→WT count"], natab) + '<div class="posthoc"><div class="phl">What the evidence suggests (post-hoc reading, not pre-registered)</div>' + f'<p>v3-ub abstains rather than overturns: it turns {na_rng[0]:.3f} to {na_rng[1]:.3f} of v3\'s tumour MUT calls at clonal targets into NA, depending on the patient, '
+          f'and only {ub_wt_total} into WT, all through the old p ≥ 0.9 WT rule. call-qc.md says no call moves to WT; that is wrong (§7).</p>' + '</div>')
     # C10
     ra = frows(ca, "C10a class ratio", "v1", vc_order=("all",))
     rb = frows(ca, "C10a class ratio", "v3", vc_order=("all",))
     rc = frows(ca, "C10b removal LP-MR", "v3>ub", vc_order=("all",))
-    add('<h3 id="c10">C10: do the two target classes behave differently?</h3><p>Lymphoid-plausible (LP) targets can be mutated in control cells too; myeloid-restricted (MR) ones should not be.</p>' + EXPLAIN['C10'] + ''
+    add('<h3 id="c10">C10: do the two target classes behave differently?</h3>' + EXPLAIN['C10']
         + fig_block("C10a v1: LP ÷ MR ratio (over the limit if the whole CI is above 2)", ra, 2.0, "ratio (log scale)", log=True)
         + fig_block("C10a v3", rb, 2.0, "ratio (log scale)", log=True)
-        + fig_block("C10b v3→v3-ub: tumour removal, LP minus MR (limit 0.05)", rc, 0.05, "LP − MR removal"))
+        + fig_block("C10b v3→v3-ub: tumour removal, LP minus MR (limit 0.05)", rc, 0.05, "LP − MR removal") + '<div class="posthoc"><div class="phl">What the evidence suggests (post-hoc reading, not pre-registered)</div>' + '<p>No sign that control cells carry real mutations at lymphoid-plausible targets: C10a is over the limit only in PALM11E under v1 (1 of 4) and in no patient under v3 (0 of 3), and C10b is within the limit (0 of 3). '
+          'So the contamination estimate does not look inflated at those targets.</p>' + '</div>')
     # C7
     c7 = ca[(ca.metric == "C7")]
     c7rows = []
@@ -826,12 +830,12 @@ def main():
                 c7rows.append(dict(label=f"{disp(s)} {q.target} · {ver}", est=q.est, lo=q.lo, hi=q.hi, ev=True, basis=q.eval_basis, delta=0, fired=tf(q.fired),
                                    ccf=(float(m[0]), float(m[1])), tip=f"{disp(s)} {q.target} {ver}: π {ci(q.est, q.lo, q.hi)}, CCF [{m[0]}, {m[1]}]"))
     nev7 = int((~c7.evaluable.map(tf)).sum())
-    add('<h3 id="c7">C7: does the fitted mutant share match WES?</h3><p>π is the share of tumour cells the model calls mutant; WES gives the clonal fraction (CCF). They should agree.</p>' + EXPLAIN['C7'] + ''
+    add('<h3 id="c7">C7: does the fitted mutant share match WES?</h3>' + EXPLAIN['C7']
         + fig_block("C7: fitted π (dot and CI) against the WES clonal fraction (grey band), targets with enough data only", c7rows, 1.0, "π",
                     note=f"{nev7} target rows cannot be evaluated and are not drawn (§6). The dashed line marks π = 1.",
-                    extra=lambda r: f"[{r['ccf'][0]:.3f}, {r['ccf'][1]:.3f}]", extra_ref=lambda r: r.get("ccf", (None, None)), thr_label="π = 1 (not a limitd)", zero=False)
-        + '<div class="posthoc"><div class="phl">Caveat (call-qc.md)</div><p>For most targets the fit puts π near 1 with strong overdispersion (ρ 0.6–0.98). Then π and ρ can trade off, so the fit cannot tell a lower π from more overdispersion. '
-          'A C7 within the limit says π fits a clonal fraction near 1; it says little about missed calls.</p><p>C4 (allele fraction outside 0.25–0.75) was over the limit at 4 targets under both count sets: AML5 T1 and PALM08E T4 (SNV), PALM11E T1 and sAML1 T11 (indel).</p></div>')
+                    extra=lambda r: f"[{r['ccf'][0]:.3f}, {r['ccf'][1]:.3f}]", extra_ref=lambda r: r.get("ccf", (None, None)), thr_label="π = 1 (not a limit)", zero=False)
+        + '<div class="posthoc"><div class="phl">What the evidence suggests (post-hoc reading, not pre-registered)</div>' + '<p>π agrees with the WES clonal fraction at every target that can be tested (0 of 3 patients over the limit, with v1 and with v3 counts). '
+          'But the test has little power. For most targets the fit puts π near 1 with strong overdispersion (ρ 0.6 to 0.98); π and ρ can then trade off, so missed calls would hardly show.</p>' + '<p>C4 finds allelic imbalance (allele fraction outside 0.25–0.75) at 4 targets under both count sets: AML5 T1 and PALM08E T4 (SNV), PALM11E T1 and sAML1 T11 (indel).</p>' + '</div>')
     # supporting call alarms
     srow = []
     for alarm in ["C1u all-target tumour MUT->WT", "C3 v3 >= v3-ub sensitivity", "C5 v3-ub NA >= v3 NA", "C8 v3 UMIs/cell <= v1", "C11 FDR order", "C12 false-MUT order (allT)", "C12 false-MUT order (MR)", "C7s call-based clone fraction vs CCF", "C4 allele fraction"]:
@@ -843,8 +847,10 @@ def main():
             srow.append([esc(alarm), esc(ver.replace(">", "→").replace("ub", "v3-ub")), f"{len(fi)}/{int(e.sum())}",
                          esc(", ".join(sorted({f"{disp(x.sample)} {x.vc} {x.target}" if x.target != "ALL" else f"{disp(x.sample)} {x.vc}" for x in fi.itertuples()})) or "–")])
     add('<h3>Supporting checks (shown, not counted toward flags)</h3>' + table(["check", "comparison", "rows over limit / rows with data", "where over limit"], srow)
-        + '<p class="cap">Counted over every row (patient × compartment × class × target subset). call-qc.md counts C8 over 24 coarser strata. No row is over the limit either way.</p>'
-        + '<p><strong>PALM11E T1 changes a lot between BAMs under v1:</strong> 44 MUT cells on the old BAM, 2,453 on the canonical one. v3 calls this clonal indel NA in every cell on both (ticket 109).</p></section>')
+        + '<p class="cap">Counted over every row (patient × compartment × class × target subset). call-qc.md counts C8 over 24 coarser strata; no C8 row is over the limit either way.</p>'
+        + '<div class="posthoc"><div class="phl">What the evidence suggests (post-hoc reading, not pre-registered)</div>' + '<p>C1u repeats C1 in the patients without clonal targets: v3 turns v1\'s tumour MUT calls into WT in PALM07E and PALM21E too. '
+          'C4 is the allelic imbalance at the 4 targets named under C7. C11 has one row over the limit: in PALM21E SNV, v3-ub\'s false-call rate is not below v3\'s. '
+          'Everything else is within the limit in every row.</p>' + '</div>' + '</section>')
 
     # 5. k_min
     surv_tab = table(sv_head, sv_rows)

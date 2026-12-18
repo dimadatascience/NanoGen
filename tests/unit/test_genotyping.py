@@ -503,23 +503,7 @@ def test_call_summary_without_calls_or_floored_targets():
 
 
 def run_cli(tmp_path, *extra):
-    collapsed(
-        snv("c1", 2, 3, 0),
-        ("chrF", 1602, "T", "-T", "HP", 1, 1, 0, "c1"),
-        snv("c2", 2, 1, 0),
-    ).to_csv(tmp_path / "counts.tsv", index=False)
-
-    subprocess.run(
-        [
-            sys.executable, str(Path(gt.__file__)),
-            "--input", "counts.tsv",
-            "--output", "S1.csv",
-            "--targets_output", "S1_targets.csv",
-            *extra,
-        ],
-        cwd=tmp_path,
-        check=True,
-    )
+    run_cli_unchecked(tmp_path, *extra).check_returncode()
     return (
         (tmp_path / "S1.csv").read_text().splitlines(),
         (tmp_path / "S1_targets.csv").read_text().splitlines(),
@@ -1102,7 +1086,7 @@ def test_cli_strict_mode_with_negatives_in_another_barcode_format_fails(tmp_path
     )
 
     assert result.returncode != 0
-    assert "matched 0 of the 1 negative-control cells listed for sample S1" in result.stderr
+    assert "none of the 1 negative-control cells that --negative_cells lists for sample S1 has counts" in result.stderr
     assert "barcode format" in result.stderr
     assert not (tmp_path / "S1.csv").exists()
 
@@ -1134,10 +1118,10 @@ def test_cli_relaxed_mode_with_unmatched_negatives_warns_and_keeps_the_calls(tmp
     )
 
     assert result.returncode == 0
-    assert "WARNING: --negative_cells matched 0 of the 1" in result.stderr
+    assert "WARNING: none of the 1 negative-control cells" in result.stderr
     log = (tmp_path / "genotype.log").read_text().splitlines()
     assert log[0] == "Genotyping mode: relaxed"
-    assert log[1].startswith("Warning: --negative_cells matched 0 of the 1")
+    assert log[1].startswith("Warning: none of the 1 negative-control cells")
     assert "c_s = 0 at every target" in log[1]
     # c_s = 0, as without the file: identical tables
     assert (
@@ -1163,7 +1147,7 @@ def test_cli_log_reports_how_many_listed_negatives_matched_the_sample(tmp_path):
     run_cli(tmp_path, "--negative_cells", "negative.csv", "--sample", "S1")
 
     log = (tmp_path / "genotype.log").read_text().splitlines()
-    assert log[1] == "Negative-control cells matched: 1 of 2 listed for sample S1"
+    assert log[1] == "Negative-control cells with counts: 1 of 2 listed for sample S1"
     assert log[2] == "Total number of cells: 2"
 
 

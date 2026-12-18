@@ -141,7 +141,7 @@ class WorkflowMain {
             return
         }
         if (!params.negative_cells) {
-            log.error "--genotyping_mode strict needs --negative_cells: without negative-control cells every target's null would be 1."
+            log.error "--genotyping_mode strict needs --negative_cells: without negative-control cells every target's null would be 1, so every target would be uninformative."
             System.exit(1)
         }
         def min_mut_umis = params.min_mut_umis as Integer

@@ -120,13 +120,18 @@ def read_negative_cells(path, sample=None):
     return set(negatives["cell"].dropna())
 
 
+def sample_label(sample):
+    """'sample <name>' for messages, or 'the sample' when no name is given."""
+    return f"sample {sample}" if sample is not None else "the sample"
+
+
 class NegativeControlError(ValueError):
     """The run's negative-control cells cannot support its genotyping mode."""
 
 
 def check_negative_cells(negative_cells, cells, mode, sample=None):
     """
-    Check that the negative-control cells listed for a sample match its cells.
+    Check that the negative-control cells listed for a sample have counts.
 
     --negative_cells is matched on exact barcode strings, so a list in another
     barcode format (e.g. with a -1 suffix) matches no cell, and c_s = 0 at
@@ -136,7 +141,8 @@ def check_negative_cells(negative_cells, cells, mode, sample=None):
 
     Parameters:
         negative_cells (set): Barcodes listed for the sample, from read_negative_cells.
-        cells (iterable): Cell barcodes of the sample's counts.
+        cells (iterable): Cell barcodes of the sample's counts, i.e. its cells
+                          with target reads.
         mode (str): 'relaxed' or 'strict'.
         sample (str or None): Sample name, for the message.
 
@@ -150,22 +156,22 @@ def check_negative_cells(negative_cells, cells, mode, sample=None):
     matched = len(set(negative_cells) & set(cells))
     if matched:
         return matched, []
-    who = f"sample {sample}" if sample is not None else "the sample"
     if negative_cells:
         problem = (
-            f"--negative_cells matched 0 of the {len(negative_cells)} negative-control "
-            f"cells listed for {who}: check that the barcode format (e.g. a -1 suffix) "
-            f"matches the cell barcodes of the counts"
+            f"none of the {len(negative_cells)} negative-control cells that "
+            f"--negative_cells lists for {sample_label(sample)} has counts at the "
+            f"targets: check that the barcode format (e.g. a -1 suffix) matches the "
+            f"cell barcodes of the counts, and that these cells have target reads"
         )
     else:
         problem = (
-            f"--negative_cells lists no cells for {who}: check that its sample column "
-            f"matches the sample name of the samplesheet"
+            f"--negative_cells lists no cells for {sample_label(sample)}: check that "
+            f"its sample column matches the sample name of the samplesheet"
         )
     if mode == "strict":
         raise NegativeControlError(
             f"{problem}. Strict mode stops here: without negative-control cells "
-            f"every target's null would be 1."
+            f"every target's null would be 1, so every target would be uninformative."
         )
     return 0, [f"{problem}. Relaxed mode goes on with c_s = 0 at every target."]
 
@@ -652,7 +658,7 @@ def main():
     if args.negative_cells is None and args.genotyping_mode == "strict":
         sys.exit(
             "ERROR: strict mode needs --negative_cells: without negative-control "
-            "cells every target's null would be 1."
+            "cells every target's null would be 1, so every target would be uninformative."
         )
     if args.negative_cells is not None:
         try:
@@ -661,9 +667,9 @@ def main():
             )
         except NegativeControlError as error:
             sys.exit(f"ERROR: {error}")
-        who = f"sample {args.sample}" if args.sample is not None else "the sample"
         match_lines = [
-            f"Negative-control cells matched: {matched} of {len(negative_cells)} listed for {who}"
+            f"Negative-control cells with counts: {matched} of {len(negative_cells)} "
+            f"listed for {sample_label(args.sample)}"
         ]
     warnings += mode_warnings(args.genotyping_mode, args.min_mut_umis)
     for warning in warnings:

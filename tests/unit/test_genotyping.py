@@ -262,7 +262,7 @@ def test_table_1(m, k, p_shown, call_shown):
 
     decimals = len(re.sub(r"^\d*\.", "", p_shown))
     assert p == pytest.approx(float(p_shown), abs=0.5 * 10**-decimals)
-    assert (called if isinstance(called, str) else "undetermined") == call_shown
+    assert (called if isinstance(called, str) else "NA") == call_shown
 
 
 # <sample>.csv

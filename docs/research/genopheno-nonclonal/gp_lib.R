@@ -184,6 +184,8 @@ enrich <- function(res, sets, seed = 1) {
   stats <- setNames(res$table$t, res$table$gene)
   stats <- stats[!duplicated(names(stats))]
   out <- list()
+  # each run has its own gene universe (detection >= 10 % of its cells): restrict and re-filter set sizes
+  sets <- lapply(sets, function(l) { l <- lapply(l, intersect, res$table$gene); l[lengths(l) >= 15 & lengths(l) <= 500] })
   for (coll in names(sets)) {
     set.seed(seed)
     fg <- fgseaMultilevel(sets[[coll]], stats, minSize = 15, maxSize = 500, eps = 0)

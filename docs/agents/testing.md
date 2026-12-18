@@ -17,11 +17,13 @@ Run one file with `pytest -p no:cacheprovider tests/unit/test_genotyping.py`. Th
 ## nf-test job
 
 ```bash
-NXF_VER=25.04.4 nf-test test --profile docker --ci
+NXF_VER=25.04.4 nf-test test --profile docker --ci --verbose
 ```
 
 - `NXF_VER` must be the version `ci.yml` pins: `tests/nextflow.config` refuses any other Nextflow.
 - nf-test 0.9.2 (`NFT_VER` in `ci.yml`). Without `nf-test` on PATH, run its jar: `java -jar ~/.nf-test/nf-test.jar test …`.
 - `--ci` fails on a missing snapshot. To create or update one, drop `--ci` (or add `--update-snapshot`) for that test file, then review the `.snap` diff.
 
-**Known local-only failure (#150):** `tests/main.nf.test` "a retired parameter warns and the run continues" fails on local runs, even on an untouched branch, and passes in CI. Any other local failure: compare against the base commit before treating it as a regression.
+- `--verbose` (as in `ci.yml`) shows each run's Nextflow output. Without it, nf-test launches `nextflow -quiet`: `log.info` and `log.warn` never reach `workflow.stdout` or `workflow.stderr`, and `log.error` still does. A test that checks for a warning reads it from `new File("${metaDir}/nextflow.log").text`, which holds it in both modes (#150).
+
+A local failure that CI doesn't show: compare against the base commit before treating it as a regression.

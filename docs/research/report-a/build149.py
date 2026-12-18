@@ -840,9 +840,50 @@ def main():
     m3, mub = med([a_ for _, a_, _ in sens]), med([b_ for *_, b_ in sens])
     halved = sum(1 for _, a_, b_ in sens if a_ > 0 and b_ < a_ / 2)
     zeroed = [n_ for n_, a_, b_ in sens if a_ >= 0.05 and b_ < 0.005]
-    add('<h3 id="ub">v3-ub: how many calls does it keep?</h3>'
-        '<p>v3-ub re-calls v3\'s molecule counts with a stricter null. It can only turn a MUT call into NA or WT; it never changes a WT call (checked in the build). '
-        'A call is one cell at one target, over all targets.</p>'
+    from scipy.stats import beta as _beta, binom as _binom
+    P_S = 1e-4
+    def cpu(x_, n_):  # one-sided 95 % Clopper-Pearson upper bound (versions.md §10)
+        return 1.0 if n_ == 0 or x_ == n_ else float(_beta.ppf(0.95, x_ + 1, n_ - x_))
+    check("Clopper-Pearson bound: CPU(0, 10) = 0.26 and CPU(0, 30) = 0.095 (versions.md §10)", (round(cpu(0, 10), 2), round(cpu(0, 30), 3)) == (0.26, 0.095), (cpu(0, 10), cpu(0, 30)))
+    def pval(m_, k_, c_):
+        return float(_binom.sf(m_ - 1, m_ + k_, min(1.0, P_S + c_)))
+    def cl(p_):
+        return "MUT" if p_ < 0.1 else ("WT" if p_ >= 0.9 else "NA")
+    bound_rows = [[f"{x_:,} mutant of {n_:,}", f"{x_ / n_:.3f}", f"{cpu(x_, n_):.3f}"] for x_, n_ in [(0, 10), (0, 30), (0, 300), (3, 1000), (30, 1000), (300, 10000)]]
+    tg = [(3, 1000), (0, 30)]
+    cell_rows = []
+    for m_, k_ in [(1, 0), (1, 2), (2, 8)]:
+        row = [f"{m_} mutant, {k_} WT"]
+        for x_, n_ in tg:
+            pv, pu = pval(m_, k_, x_ / n_), pval(m_, k_, cpu(x_, n_))
+            row += [f"{pv:.4f} → {cl(pv)}", f"{pu:.3f} → {cl(pu)}"]
+        cell_rows.append(row)
+    UBHOW = ('<h3 id="ub">v3-ub: what it changes, and how many calls it keeps</h3>'
+        '<h4>How v3-ub works</h4>'
+        '<p>v3-ub is v3 with one change. Counts, grouping and the MUT/WT rule are the same; only the null differs. '
+        f'Definitions: <a href="{GH}/blob/{VERSIONS_SHA}/docs/versions.md#9-v3-contamination-rate-c_s-and-p_null"><code>docs/versions.md</code> §9–10</a>.</p>'
+        '<p><strong>Step 1: measure contamination at each target.</strong> Negative-control cells (T, B, NK) cannot carry the mutation, so any mutant molecule in them is contamination '
+        '(ambient RNA, PCR chimeras, barcode swaps). At each target: n = all their molecules, x = the mutant ones, and <strong>c = x / n</strong>.</p>'
+        '<p><strong>Step 2: call each cell.</strong> A cell with m mutant and k WT molecules is tested against the null “not mutant; its mutant molecules are background”: '
+        'the background rate is P_null = error + c (error about 10⁻⁴), and p is the chance of at least m mutant molecules out of m + k at that rate. '
+        'MUT if p &lt; 0.1; WT if p ≥ 0.9, or if m = 0 and k ≥ 2; NA otherwise.</p>'
+        '<p><strong>The problem.</strong> c is an estimate, and from few negative-control molecules a poor one. With 0 mutant of 30, v3 sets c = 0, so a single mutant molecule looks highly significant and the cell is MUT. '
+        'Yet 0 of 30 fits a true contamination rate of up to about 9 %. v3\'s false MUT calls gathered at these “thin nulls”: it failed the pooled calibration of the confirmation study (1.66 times the expected false calls).</p>'
+        '<p><strong>The fix: use the 95 % upper bound of c.</strong> v3-ub replaces c with c_ub, the one-sided 95 % Clopper–Pearson upper bound: '
+        'the largest contamination rate under which seeing x or fewer mutant molecules out of n still happens at least 5 % of the time. '
+        'c_ub = Beta⁻¹(0.95; x + 1, n − x), and 1 if n = 0 or x = n. With x = 0 it is simply 1 − 0.05^(1/n).</p>'
+        + table(["negative-control molecules at the target", "v3 uses c", "v3-ub uses c_ub"], bound_rows)
+        + '<p>With many negative-control molecules c_ub is close to c, and v3-ub behaves almost like v3. With few, c_ub is far above c and v3-ub asks for much more evidence before MUT. '
+        'It charges for uncertainty only where there is uncertainty.</p>'
+        '<p><strong>What it does to one cell</strong> (same counts, same rule, only the null differs; p → call):</p>'
+        + table(["cell", "3 of 1,000: v3", "3 of 1,000: v3-ub", "0 of 30: v3", "0 of 30: v3-ub"], cell_rows)
+        + '<p>A higher null can only raise p. So a MUT call can only stay MUT, become NA, or, if p reaches 0.9, become WT; a WT call never changes. '
+        'The 95 % level was fixed in the confirmation pre-registration and is a constant in v3.1, where v3-ub is the opt-in strict mode (v3 stays the default relaxed mode). '
+        'v3-ub was picked after a sweep on one target (PALM09E T3). Out of sample it passed calibration (0.63 times the expected false calls, so conservative) and precision (highest per-target false-call rate 0.09), '
+        'but the pre-registered verdict confirmed neither v3 nor v3-ub.</p>'
+        '<h4>How many calls it keeps</h4>'
+        '<p>A call is one cell at one target, over all targets. That v3-ub never changes a WT call is checked in the build.</p>')
+    add(UBHOW
         + table(["patient", "tumour MUT calls, v3", "kept as MUT in v3-ub", "→ NA", "→ WT", "control-cell MUT calls, v3", "kept as MUT in v3-ub"], ubrows)
         + f'<p><strong>What that means for one mutant cell.</strong> C3 is the model\'s chance that a truly mutant (heterozygous) tumour cell at a clonal target is called MUT, given how many molecules the cells have. '
           f'Median over {len(sens)} clonal targets: <strong>{m3:.2f}</strong> under v3 and <strong>{mub:.2f}</strong> under v3-ub.</p>'

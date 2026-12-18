@@ -52,7 +52,7 @@ CODE = [  # (step, where, version)
 
 INTRO_HTML = '<section id="intro"><h2>Introduction</h2><h3>Why this report</h3><p>NanoGen genotypes single cells from nanopore reads. Each mRNA molecule carries a random barcode, the UMI. Reads from the same molecule share that UMI, but nanopore sequencing adds errors to it. The pipeline first <strong>groups reads into molecules</strong> by UMI, gives each molecule one allele (REF or ALT), then <strong>calls each cell</strong> MUT, WT or NA at each target from its molecule counts (m mutant and k wild-type molecules).</p><p>Both steps changed between v1 (<code>main</code>) and v3-ub. This report asks two questions on the same 8 patients and the same BAMs:</p><ul><li><strong>UMI layer:</strong> does the new grouping put reads into molecules correctly? It should not split one molecule into several (over-splitting, which inflates counts) or merge different molecules into one (over-merging, which can hide a mutant molecule inside a WT one).</li><li><strong>Call layer:</strong> how do MUT, WT and NA calls change from version to version? Above all, do the newer versions remove real tumour calls (over-correction)?</li></ul><p>It also records the k_min decision: how many WT molecules a cell needs before it is called WT.</p><h3>What changed between the versions</h3><p><strong>v1 → v2 changed grouping and counting.</strong> v1 grouped reads in two steps. First, umi_tools took reads that start at exactly the same position and corrected UMIs one edit apart (the corrected UMI is BX). Then v1 joined reads with the same BX whose start falls in the same 100 bp window, to bring back reads of one molecule, whose starts vary by 6–15 bp. This recovery was only partial. UMI errors were corrected only between reads with the same start, so a read with an error in its UMI and a different start got a different BX and was never joined. The windows are fixed, so a molecule whose reads start either side of a window edge was split: on PALM14E, 31 % of multi-read molecules spanned more than one window. v1 also counted every record, including supplementary alignments. Together, <code>main</code> counted each molecule 5.4–8.1 times on average. v2 groups all primary reads of one cell at one target together, whatever their start, and merges UMIs up to 2 edits apart under a rule that lets a big UMI family absorb a small one. Counts fell to about a fifth (0.19× WT, 0.18× MUT on PALM14E). v2 also estimates the error rate per target instead of per cell.</p><p><strong>v2 → v3 changed only the caller.</strong> A stray mutant molecule (ambient RNA, a PCR chimera, a barcode swap) gives a clean MUT molecule that the error model cannot see, so under v2 a single MUT UMI was significant in every cell. v3 measures this contamination in negative-control cells (T, B and NK cells, which cannot carry the tumour mutations): c is the share of their molecules that read MUT at the target. The caller\'s null becomes error + c. Grouping and counts are identical to v2.</p><p><strong>v3 → v3-ub changed only the null again.</strong> Where a target has few negative-control molecules, c is estimated from very little data and is often 0. v3-ub uses the upper 95 % bound of c instead, so it is stricter exactly at those thin targets. It is a re-call of v3\'s counts; nothing upstream changes.</p><table class="t"><thead><tr><th></th><th>v1 (main)</th><th>v2</th><th>v3</th><th>v3-ub</th></tr></thead><tbody><tr><td>reads grouped together</td><td>same exact start; then same BX within a fixed 100 bp window</td><td>same cell, same target</td><td>as v2</td><td>as v2</td></tr><tr><td>UMIs merged if</td><td>1 edit apart, only among reads with the same start</td><td>≤ 2 edits apart, big family absorbs small</td><td>as v2</td><td>as v2</td></tr><tr><td>molecule unit</td><td>UMI × 100 bp window</td><td>UMI cluster</td><td>as v2</td><td>as v2</td></tr><tr><td>records counted</td><td>all, incl. supplementary</td><td>primary, MAPQ ≥ 20</td><td>as v2</td><td>as v2</td></tr><tr><td>caller null</td><td>error rate per cell</td><td>error rate per target</td><td>error + c (contamination)</td><td>error + upper bound of c</td></tr></tbody></table><p class="muted">Full details, with code SHAs: <a href="{GH}/blob/main/docs/versions.md"><code>docs/versions.md</code></a>. Because v2, v3 and v3-ub share grouping, the UMI layer compares v1 with v2 only. The call layer compares v1, v3 and v3-ub.</p></section>'
 EXPLAIN = {'U1': '<div class="explain"><div class="phl">How to read this plot</div><p>Each row is one patient and variant class. The dot is v2\'s <em>excess</em>: the share of UMIs whose nearest other UMI in the same cell and target is 1–2 edits away, minus the same share in the null.</p><p><strong>The null:</strong> for each cell, the same number of UMIs is drawn from <em>other</em> cells at the same target (200 draws). UMIs from different cells cannot belong to the same molecule, so any close pairs among them arise by chance, from the UMI length and how diverse the UMIs are. That is the level of closeness we expect between genuinely different molecules.</p><p><strong>Why it works:</strong> if v2 left pieces of one molecule unmerged, those pieces would sit 1–2 edits apart and the cell would have more close pairs than the null. An excess near 0 means v2 merged what it should. The limit is +0.02. v1 is not drawn: its excess is 0.28–0.63 because it never merges across read starts.</p></div>', 'U2': '<div class="explain"><div class="phl">How to read this plot</div><p>Each row is one patient and variant class. 10x short reads read UMIs almost without error, so for the same cell and gene they give the true molecules. Each long-read cluster is matched to a short-read UMI (unique matches only).</p><p><strong>Over-split</strong> (first plot): the share of short-read molecules that v2 cut into 2 or more clusters. 0.10 means 1 in 10 molecules split; 0.01 means 1 in 100. Limit: 0.10. Measured: v2 0.001 to 0.022 (at most about 2 in 100), v1 0.79 to 0.93 (8 to 9 in 10).</p><p><strong>Over-merge</strong> (second plot): the share of v2 clusters that hold 2 or more short-read molecules, meaning two real molecules were joined into one. 0.02 means 2 in 100 v2 clusters hold two molecules, so v2 counts two molecules as one in 2 of every 100 clusters. Limit: 0.02. Measured, at the targets where short reads can see merging: 0 to 0.025 (at most 2 to 3 in 100). The highest, PALM08E SNV at 0.025, has a CI of 0.016 to 0.034: not entirely above 0.02, so within the limit. v1\'s own share and the merging v2\'s rule does by design are subtracted before plotting; both are 0.002 or less, so the plotted value is essentially v2\'s share.</p><p><strong>Where the limits come from:</strong> both 0.10 and 0.02 were set in the QC catalogue before any number was computed (first in the round-3 draft 9f3e97e, frozen unchanged at f10195c). No reason for either value is recorded: they are stated limits, not derived from data. For over-split the exact value does not change the result: with v2 at 0.022 or less and v1 at 0.79 or more, any limit from about 0.03 to 0.78 gives the same answer.</p></div>',
- 'U3': '<div class="explain"><div class="phl">How to read this plot</div><p>A single molecule should carry one allele. In cells that carry both alleles (at least 2 REF and 2 ALT reads), a cluster with at least 20 % of its reads on the minority allele is <em>mixed</em>. The dot is the share of mixed clusters, minus the same share in the reference. Blue is v1 and orange is v2.</p><p><strong>The reference:</strong> clusters in negative-control cells at myeloid-restricted targets, where the mutation should not exist. There, reads of the other allele can only come from errors, so the mixing there is the error-only baseline. It is reweighted to the same cluster sizes, because big clusters mix differently from small ones.</p><p><strong>Reading it:</strong> an excess above 0.02 means more mixing than errors explain: merged molecules, chimeras or barcode swaps. If v2 over-merged, v2 would mix more than v1. Look at whether the blue and orange dots sit together.</p></div>', 'C1': '<div class="explain"><div class="phl">How to read this plot</div><p>Each row is one patient and variant class. The dot is the share of the earlier version\'s tumour MUT calls, at clonal targets, that the later version calls WT.</p><p><strong>Why clonal targets:</strong> WES says nearly every tumour cell carries these mutations. A tumour MUT call there is very likely real, so turning it into WT is the clearest sign of a lost true call. Turning it into NA (no call) is less harmful and is shown separately in the bars below.</p><p><strong>The reference</strong> is the earlier version. The grey band around 0 is v1\'s run-to-run noise: two identical v1 runs differ by that much, so a change inside the band means nothing. Limit: 0.02 (or the noise, if larger).</p></div>', 'C2': '<div class="explain"><div class="phl">How to read this plot</div><p>C1 cannot tell whether the lost calls were real, because v1 is not ground truth. C2 checks this. Take tumour MUT calls at a clonal target that the later version lost, and ones it kept. For each, look at <em>another</em> clonal target in the same cell. Is the cell MUT there?</p><p><strong>Why it works:</strong> a real tumour cell carries all clonal mutations. If the lost calls were real, their cells would be MUT elsewhere at least as often as the kept ones (odds ratio ≥ 1). If the lost calls were noise in cells that are not really mutant, their cells would be MUT elsewhere <em>less</em> often (odds ratio below 1).</p><p>The odds ratio is combined across depth bins at the other target (Mantel–Haenszel), because deeper cells get called more often. Log scale. Over the limit if the whole CI is above 1.5.</p></div>', 'SEL': '<div class="explain"><div class="phl">How to read this plot</div><p>Each row is one patient and variant class. The dot is the removal rate in negative-control cells divided by the removal rate in tumour cells.</p><p><strong>Why it works:</strong> MUT calls in negative-control cells are false by definition, while those in tumour cells at clonal targets are mostly real. A good correction should remove far more of the first than the second. A ratio of 1 means it removes them equally, so it does not separate false from real. Over the limit if the whole CI is below 2. Log scale.</p></div>', 'BAR': '<div class="explain"><div class="phl">How to read this plot</div><p>Each bar is one patient: all of the earlier version\'s tumour MUT calls at clonal targets, with the total at right. Blue is the share still MUT in the later version, orange the share turned WT, green the share turned NA. Orange is the worrying part (a likely real call now reads WT); green means the later version abstains.</p></div>', 'C10': '<div class="explain"><div class="phl">How to read this plot</div><p>Lymphoid-plausible (LP) targets are in genes that blood cells can carry from clonal haematopoiesis, or mutations that WES places early. Negative-control cells may truly carry them. Myeloid-restricted (MR) targets should never be mutated in those cells.</p><p><strong>C10a:</strong> for each class, the MUT rate in control cells divided by the MUT rate in tumour cells; then LP divided by MR. A ratio above 2 means control cells read MUT much more at LP targets, a sign they carry real mutations there. The contamination estimate c would then be too high at those targets. Log scale.</p><p><strong>C10b:</strong> v3→v3-ub tumour removal at LP minus MR targets. If c is inflated at LP targets, v3-ub would remove more real calls there. Limit: 0.05.</p></div>', 'C7': '<div class="explain"><div class="phl">How to read this plot</div><p>Each row is one clonal target with enough data. The model fits each cell\'s counts as a mix of mutant cells (mutant allele fraction a, with overdispersion) and WT cells (error only). π is the fitted share of mutant tumour cells; the dot is π with its CI.</p><p><strong>The reference</strong> is the WES cancer cell fraction (CCF), drawn as a grey band: the share of tumour cells carrying the mutation, measured in bulk DNA. π and the CCF should agree. Over the limit if π\'s whole CI falls more than 0.15 outside the CCF interval. The dashed line marks π = 1.</p></div>', 'D1': '<div class="explain"><div class="phl">How to read this plot</div><p>Each small chart is one patient. For tumour cells at clonal targets, it shows the share of called cells that are WT, at each WT depth k (number of WT molecules). A mutant cell with few molecules can show only WT ones by chance, so the WT share is inflated at low k and should level off as k grows. Where it levels off is the depth at which WT calls stop being driven by missing the mutant allele. This was one of the inputs to k_min.</p></div>'}
+ 'U3': '<div class="explain"><div class="phl">How to read this plot</div><p>A single molecule should carry one allele. In cells that carry both alleles (at least 2 REF and 2 ALT reads), a cluster with at least 20 % of its reads on the minority allele is <em>mixed</em>. The dot is the share of mixed clusters, minus the same share in the reference. Blue is v1 and orange is v2.</p><p><strong>The reference:</strong> clusters in negative-control cells at myeloid-restricted targets, where the mutation should not exist. There, reads of the other allele can only come from errors, so the mixing there is the error-only baseline. It is reweighted to the same cluster sizes, because big clusters mix differently from small ones.</p><p><strong>Reading it:</strong> an excess above 0.02 means more mixing than errors explain: merged molecules, chimeras or barcode swaps. If v2 over-merged, v2 would mix more than v1. Look at whether the blue and orange dots sit together.</p></div>', 'C1': '<div class="explain"><div class="phl">How to read this plot</div><p>Each row is one patient and variant class. The dot is the share of the earlier version\'s tumour MUT calls, at clonal targets, that the later version calls WT.</p><p><strong>Why clonal targets:</strong> WES says nearly every tumour cell carries these mutations. A tumour MUT call there is very likely real, so turning it into WT is the clearest sign of a lost true call. Turning it into NA (no call) is less harmful and is shown separately in the bars below.</p><p><strong>The reference</strong> is the earlier version. The grey band around 0 is v1\'s run-to-run noise: two identical v1 runs differ by that much, so a change inside the band means nothing. Limit: 0.02 (or the noise, if larger).</p></div>', 'C2': '<div class="explain"><div class="phl">How to read this plot</div><p>C1 cannot tell whether the lost calls were real, because v1 is not ground truth. C2 checks this. Take tumour MUT calls at a clonal target that the later version lost, and ones it kept. For each, look at <em>another</em> clonal target in the same cell. Is the cell MUT there?</p><p><strong>Why it works:</strong> a real tumour cell carries all clonal mutations. If the lost calls were real, their cells would be MUT elsewhere at least as often as the kept ones (odds ratio ≥ 1). If the lost calls were noise in cells that are not really mutant, their cells would be MUT elsewhere <em>less</em> often (odds ratio below 1).</p><p>The odds ratio is combined across depth bins at the other target (Mantel–Haenszel), because deeper cells get called more often. Log scale. Over the limit if the whole CI is above 1.5.</p></div>', 'SEL': '<div class="explain"><div class="phl">How to read this plot</div><p>Each row is one patient and variant class. The dot is the removal rate in negative-control cells divided by the removal rate in tumour cells.</p><p><strong>Why it works:</strong> MUT calls in negative-control cells are false by definition, while those in tumour cells at clonal targets are mostly real. A good correction should remove far more of the first than the second. A ratio of 1 means it removes them equally, so it does not separate false from real. Over the limit if the whole CI is below 2. Log scale.</p></div>', 'BAR': '<div class="explain"><div class="phl">How to read this plot</div><p>Each bar is one patient: all of the earlier version\'s tumour MUT calls at clonal targets, with the total at right. Blue is the share still MUT in the later version, orange the share turned WT, green the share turned NA. Orange is the worrying part (a likely real call now reads WT); green means the later version abstains.</p></div>', 'C7': '<div class="explain"><div class="phl">How to read this plot</div><p>Each row is one clonal target with enough data. The model fits each cell\'s counts as a mix of mutant cells (mutant allele fraction a, with overdispersion) and WT cells (error only). π is the fitted share of mutant tumour cells; the dot is π with its CI.</p><p><strong>The reference</strong> is the WES cancer cell fraction (CCF), drawn as a grey band: the share of tumour cells carrying the mutation, measured in bulk DNA. π and the CCF should agree. Over the limit if π\'s whole CI falls more than 0.15 outside the CCF interval. The dashed line marks π = 1.</p></div>', 'D1': '<div class="explain"><div class="phl">How to read this plot</div><p>Each small chart is one patient. For tumour cells at clonal targets, it shows the share of called cells that are WT, at each WT depth k (number of WT molecules). A mutant cell with few molecules can show only WT ones by chance, so the WT share is inflated at low k and should level off as k grows. Where it levels off is the depth at which WT calls stop being driven by missing the mutant allele. This was one of the inputs to k_min.</p></div>'}
 
 ASSERTS = []  # (name, ok, detail)
 
@@ -623,8 +623,7 @@ def main():
         '<li>Boxes headed “Post-hoc reading” are interpretation added after the results were seen. Everything else follows rules fixed before the runs.</li>'
         '<li>Quoted boxes copy earlier decisions word for word. This report does not revisit them.</li></ul></div>')
     toc = [("intro", "Introduction"), ("compared", "1. What was compared"), ("umi", "2. UMI layer"),
-           ("call", "3. Call layer"), ("kmin", "4. k_min and the het-exclusion survivors"), ("p14", "5. PALM14E deep dive"),
-           ("nev", "6. Not enough data, and why"), ("caveats", "7. Caveats and disclosures"), ("methods", "8. Methods and provenance")]
+           ("call", "3. Call layer"), ("kmin", "4. k_min: how many WT molecules make a WT call?"), ("methods", "5. Methods and provenance")]
     add('<nav><ol>' + "".join(f'<li><a href="#{a_}">{esc(t)}</a></li>' for a_, t in toc) + "</ol></nav>")
 
     # introduction
@@ -754,7 +753,7 @@ def main():
     g = ua[(ua.metric == "C6") & ua.evaluable.map(tf)]
     add('<h3>Other UMI checks</h3>' + table(["check", "over limit / with data", "tier"], srow)
         + '<p>Exploratory, from umi-qc.md. U4: read ends spread more within v2 clusters than v1 units everywhere, but the comparison is biased. '
-          'U7: 1–6 % of raw UMIs at a target appear in 2 or more cells. U5 is in §5.</p>'
+          'U7: 1–6 % of raw UMIs at a target appear in 2 or more cells.</p>'
           '<p>C6 moved here from the call layer because it needs the read-level data. v1 shows no difference (0.000) in the two patients where it can be computed (PALM08E, PALM21E). v2 cannot be evaluated.</p>'
           + '<div class="posthoc"><div class="phl">What the evidence suggests (post-hoc reading, not pre-registered)</div><p>Nothing here changes the picture. U8: v2 molecules carry at least as many reads as v1 units. U9: many v2 molecules spread over 2 or more v1 units, which confirms that v1 counts one molecule several times. Both are within the limit in every row. C6: no difference for v1 in the two patients where it can be computed.</p></div>' + '</section>')
 
@@ -807,19 +806,59 @@ def main():
     natab = [[disp(s), ci(r_.est, r_.lo, r_.hi), f"{int(r_.num)}/{int(r_.den)}", f"{int(ub_wt[s])}"] for s, r_ in na_fw.items()]
     add('<p>v3→v3-ub per patient: the share of v3 tumour MUT calls at clonal targets that become NA (fixed-weight), and how many become WT.</p>'
         + table(["patient", "MUT→NA fixed-weight [95 % CI]", "MUT→NA count", "MUT→WT count"], natab) + '<div class="posthoc"><div class="phl">What the evidence suggests (post-hoc reading, not pre-registered)</div>' + f'<p>v3-ub abstains rather than overturns: it turns {na_rng[0]:.3f} to {na_rng[1]:.3f} of v3\'s tumour MUT calls at clonal targets into NA, depending on the patient, '
-          f'and only {ub_wt_total} into WT, all through the old p ≥ 0.9 WT rule. call-qc.md says no call moves to WT; that is wrong (§7).</p>' + '</div>')
-    # C10
-    ra = frows(ca, "C10a class ratio", "v1", vc_order=("all",))
-    rb = frows(ca, "C10a class ratio", "v3", vc_order=("all",))
-    rc = frows(ca, "C10b removal LP-MR", "v3>ub", vc_order=("all",))
-    add('<h3 id="c10">C10: do the two target classes behave differently?</h3>' + EXPLAIN['C10']
-        + fig_block("C10a v1: LP ÷ MR ratio (over the limit if the whole CI is above 2)", ra, 2.0, "ratio (log scale)", log=True)
-        + fig_block("C10a v3", rb, 2.0, "ratio (log scale)", log=True)
-        + fig_block("C10b v3→v3-ub: tumour removal, LP minus MR (limit 0.05)", rc, 0.05, "LP − MR removal") + '<div class="posthoc"><div class="phl">What the evidence suggests (post-hoc reading, not pre-registered)</div>' + '<p>No sign that control cells carry real mutations at lymphoid-plausible targets: C10a is over the limit only in PALM11E under v1 (1 of 4) and in no patient under v3 (0 of 3), and C10b is within the limit (0 of 3). '
-          'So the contamination estimate does not look inflated at those targets.</p>' + '</div>')
+          f'and only {ub_wt_total} into WT, all through the old p ≥ 0.9 WT rule. call-qc.md says no call moves to WT; that is wrong.</p>' + '</div>')
+    # v3-ub: how many calls it keeps
+    ubm = c1[(c1.trans == "v3>ub") & (c1.target == "ALL") & (c1.vc == "all") & (c1.cl == "all")]
+    def ubc(smp, comp):
+        g = ubm[(ubm["sample"] == smp) & (ubm.comp == comp)]
+        d = {(x.frm, x.to): x.n for x in g.itertuples()}
+        mut = sum(v for (a_, b_), v in d.items() if a_ == "MUT"); wt = sum(v for (a_, b_), v in d.items() if a_ == "WT")
+        return mut, d.get(("MUT", "MUT"), 0), d.get(("MUT", "NA"), 0), d.get(("MUT", "WT"), 0), wt, d.get(("WT", "WT"), 0)
+    ubrows, T_ = [], {"tum": [0] * 6, "neg": [0] * 6}
+    pct = lambda a_, b_: f"{a_ / b_ * 100:.0f} %" if b_ else "–"
+    kept_share = []
+    for smp in POOL:
+        t_, n_ = ubc(smp, "tum"), ubc(smp, "neg")
+        for k_, v_ in (("tum", t_), ("neg", n_)):
+            T_[k_] = [a_ + b_ for a_, b_ in zip(T_[k_], v_)]
+        if t_[0]:
+            kept_share.append(t_[1] / t_[0])
+        ubrows.append([disp(smp), f"{t_[0]:.0f}", f"{t_[1]:.0f} ({pct(t_[1], t_[0])})", f"{t_[2]:.0f}", f"{t_[3]:.0f}", f"{n_[0]:.0f}", f"{n_[1]:.0f} ({pct(n_[1], n_[0])})"])
+    tt, nn = T_["tum"], T_["neg"]
+    ubrows.append(["<b>all</b>", f"<b>{tt[0]:.0f}</b>", f"<b>{tt[1]:.0f} ({pct(tt[1], tt[0])})</b>", f"<b>{tt[2]:.0f}</b>", f"<b>{tt[3]:.0f}</b>", f"<b>{nn[0]:.0f}</b>", f"<b>{nn[1]:.0f} ({pct(nn[1], nn[0])})</b>"])
+    check("v3→v3-ub never changes a v3 WT call (tumour and control cells)", tt[4] == tt[5] and nn[4] == nn[5], (tt[4], tt[5], nn[4], nn[5]))
+    c3 = cm[(cm.metric == "C3") & (cm.comp == "tum")]
+    c3rows, sens = [], []
+    for (smp, tgt, vc), g in sorted(c3.groupby(["sample", "target", "vc"]), key=lambda x: (POOL.index(x[0][0]), int(x[0][1][1:]))):
+        a3, b3 = g[g.ver == "v3"], g[g.ver == "ub"]
+        if not len(a3) or not len(b3):
+            continue
+        a3, b3 = a3.iloc[0], b3.iloc[0]
+        sens.append((f"{disp(smp)} {tgt}", float(a3.est), float(b3.est)))
+        c3rows.append([f"{disp(smp)} · {tgt}", vc, ci(a3.est, a3.lo, a3.hi, 2), ci(b3.est, b3.lo, b3.hi, 2)])
+    med = lambda xs: float(pd.Series(xs).median())
+    m3, mub = med([a_ for _, a_, _ in sens]), med([b_ for *_, b_ in sens])
+    halved = sum(1 for _, a_, b_ in sens if a_ > 0 and b_ < a_ / 2)
+    zeroed = [n_ for n_, a_, b_ in sens if a_ >= 0.05 and b_ < 0.005]
+    add('<h3 id="ub">v3-ub: how many calls does it keep?</h3>'
+        '<p>v3-ub re-calls v3\'s molecule counts with a stricter null. It can only turn a MUT call into NA or WT; it never changes a WT call (checked in the build). '
+        'A call is one cell at one target, over all targets.</p>'
+        + table(["patient", "tumour MUT calls, v3", "kept as MUT in v3-ub", "→ NA", "→ WT", "control-cell MUT calls, v3", "kept as MUT in v3-ub"], ubrows)
+        + f'<p><strong>What that means for one mutant cell.</strong> C3 is the model\'s chance that a truly mutant (heterozygous) tumour cell at a clonal target is called MUT, given how many molecules the cells have. '
+          f'Median over {len(sens)} clonal targets: <strong>{m3:.2f}</strong> under v3 and <strong>{mub:.2f}</strong> under v3-ub.</p>'
+        + tview(["patient · target", "class", "C3 under v3 [95 % CI]", "C3 under v3-ub [95 % CI]"], c3rows)
+        + '<div class="posthoc"><div class="phl">What the evidence suggests (post-hoc reading, not pre-registered)</div>'
+          f'<p>v3-ub keeps {tt[1] / tt[0] * 100:.0f} % of v3\'s tumour MUT calls ({tt[1]:.0f} of {tt[0]:.0f}; {min(kept_share) * 100:.0f} to {max(kept_share) * 100:.0f} % per patient) and every WT call. '
+          f'What it drops becomes NA, apart from {ub_wt_total} calls that go to WT. It drops {(1 - nn[1] / nn[0]) * 100:.0f} % of control-cell MUT calls, which are false by definition, '
+          f'against {(1 - tt[1] / tt[0]) * 100:.0f} % of tumour MUT calls: stricter, but only mildly aimed at false calls.</p>'
+          f'<p><strong>Too few?</strong> Per mutant cell, the chance of a MUT call is low already under v3 (median {m3:.2f}, about 1 in {1 / m3:.0f}) and about halves under v3-ub (median {mub:.2f}). '
+          f'It more than halves at {halved} of {len(sens)} targets, and falls to about 0 at {", ".join(zeroed)}. '
+          'For clone fractions pooled over many cells this costs precision; for calling single cells it is a large loss. Which matters depends on how the calls are used, and that choice belongs to the '
+          f'{link("Spec: relaxed/strict genotyping mode switch (v3 / v3-ub)", 138)}. For comparison, the confirmation verdict measured an 11.2 % loss of tumour calls on its own, gated target set.</p></div>')
+
     # C7
     c7 = ca[(ca.metric == "C7")]
-    c7rows = []
+    c7rows, c7tab = [], []
     for ver in ("v1", "v3"):
         g = c7[c7.ver == ver]
         for s in POOL:
@@ -827,40 +866,34 @@ def main():
                 if not tf(q.evaluable):
                     continue
                 m = re.findall(r"[-\d.]+", q.reference)
+                cov = re.search(r"cov (\d+)", q.eval_basis)
                 c7rows.append(dict(label=f"{disp(s)} {q.target} · {ver}", est=q.est, lo=q.lo, hi=q.hi, ev=True, basis=q.eval_basis, delta=0, fired=tf(q.fired),
                                    ccf=(float(m[0]), float(m[1])), tip=f"{disp(s)} {q.target} {ver}: π {ci(q.est, q.lo, q.hi)}, CCF [{m[0]}, {m[1]}]"))
-    nev7 = int((~c7.evaluable.map(tf)).sum())
+                c7tab.append([f"{disp(s)} · {q.target}", f"{ver} counts", cov.group(1) if cov else "–", ci(q.est, q.lo, q.hi), f"[{float(m[0]):.2f}, {float(m[1]):.2f}]",
+                              "over the limit" if tf(q.fired) else "within the limit"])
+    n7, nev7 = len(c7), int((~c7.evaluable.map(tf)).sum())
+    n_noid = int((~c7.evaluable.map(tf) & c7.eval_basis.str.contains("identifiable False")).sum())
+    pats7 = sorted({r["label"].split(" ")[0] for r in c7rows}, key=lambda x: [disp(p_) for p_ in POOL].index(x))
+    pis = [r["est"] for r in c7rows]
+    ccfs = [v for r in c7rows for v in r["ccf"]]
     add('<h3 id="c7">C7: does the fitted mutant share match WES?</h3>' + EXPLAIN['C7']
-        + fig_block("C7: fitted π (dot and CI) against the WES clonal fraction (grey band), targets with enough data only", c7rows, 1.0, "π",
-                    note=f"{nev7} target rows cannot be evaluated and are not drawn (§6). The dashed line marks π = 1.",
+        + '<p>C7 works on molecule counts, not on calls: it fits how many tumour cells look mutant without using the MUT/WT rule. '
+          'So it tests counting (v1 counts against v3 counts). v3 and v3-ub share the same counts, so C7 says nothing about v3-ub.</p>'
+        + f'<p><strong>Which targets can be tested.</strong> There are {n7} target rows: each clonal target, once with v1 counts and once with v3 counts. '
+          f'{n7 - nev7} can be tested, all in {", ".join(pats7)}. {n_noid} are left out because π cannot be pinned down (its likelihood interval is wider than 0.3), '
+          f'usually because the cells carry too few molecules. The other {nev7 - n_noid} have fewer than 100 covered tumour cells, or a WES value too uncertain (half-width 0.15 or more).</p>'
+        + fig_block("C7: fitted π (dot and CI) against the WES clonal fraction (grey band), targets that can be tested", c7rows, 1.0, "π",
+                    note="The dashed line marks π = 1.",
                     extra=lambda r: f"[{r['ccf'][0]:.3f}, {r['ccf'][1]:.3f}]", extra_ref=lambda r: r.get("ccf", (None, None)), thr_label="π = 1 (not a limit)", zero=False)
-        + '<div class="posthoc"><div class="phl">What the evidence suggests (post-hoc reading, not pre-registered)</div>' + '<p>π agrees with the WES clonal fraction at every target that can be tested (0 of 3 patients over the limit, with v1 and with v3 counts). '
-          'But the test has little power. For most targets the fit puts π near 1 with strong overdispersion (ρ 0.6 to 0.98); π and ρ can then trade off, so missed calls would hardly show.</p>' + '<p>C4 finds allelic imbalance (allele fraction outside 0.25–0.75) at 4 targets under both count sets: AML5 T1 and PALM08E T4 (SNV), PALM11E T1 and sAML1 T11 (indel).</p>' + '</div>')
-    # supporting call alarms
-    srow = []
-    for alarm in ["C1u all-target tumour MUT->WT", "C3 v3 >= v3-ub sensitivity", "C5 v3-ub NA >= v3 NA", "C8 v3 UMIs/cell <= v1", "C11 FDR order", "C12 false-MUT order (allT)", "C12 false-MUT order (MR)", "C7s call-based clone fraction vs CCF", "C4 allele fraction"]:
-        g = ca[ca.alarm == alarm]
-        for ver in sorted(g.ver.unique()):
-            gg = g[g.ver == ver]
-            e = gg.evaluable.map(tf)
-            fi = gg[gg.fired.map(tf) & e]
-            srow.append([esc(alarm), esc(ver.replace(">", "→").replace("ub", "v3-ub")), f"{len(fi)}/{int(e.sum())}",
-                         esc(", ".join(sorted({f"{disp(x.sample)} {x.vc} {x.target}" if x.target != "ALL" else f"{disp(x.sample)} {x.vc}" for x in fi.itertuples()})) or "–")])
-    add('<h3>Supporting checks (shown, not counted toward flags)</h3>' + table(["check", "comparison", "rows over limit / rows with data", "where over limit"], srow)
-        + '<p class="cap">Counted over every row (patient × compartment × class × target subset). call-qc.md counts C8 over 24 coarser strata; no C8 row is over the limit either way.</p>'
-        + '<div class="posthoc"><div class="phl">What the evidence suggests (post-hoc reading, not pre-registered)</div>' + '<p>C1u repeats C1 in the patients without clonal targets: v3 turns v1\'s tumour MUT calls into WT in PALM07E and PALM21E too. '
-          'C4 is the allelic imbalance at the 4 targets named under C7. C11 has one row over the limit: in PALM21E SNV, v3-ub\'s false-call rate is not below v3\'s. '
-          'Everything else is within the limit in every row.</p>' + '</div>' + '</section>')
+        + table(["patient · target", "counts", "covered tumour cells", "π [95 % CI]", "WES clonal fraction [CI]", "result"], c7tab)
+        + '<div class="posthoc"><div class="phl">What the evidence suggests (post-hoc reading, not pre-registered)</div>'
+          f'<p>At every target that can be tested, π matches WES: π is {min(pis):.2f} to {max(pis):.2f} and the WES clonal fraction {min(ccfs):.2f} to {max(ccfs):.2f}, so nearly every tumour cell carries the mutation in both. '
+          'This holds with v1 counts and with v3 counts, so the new grouping and counting do not change how many tumour cells look mutant.</p>'
+          f'<p>Two limits. Only {n7 - nev7} of {n7} target rows, in {len(pats7)} patients, can be tested. And for most targets the fit sits at π = 1 with strong overdispersion (ρ 0.6 to 0.98, call-qc.md): '
+          'π and ρ can then trade off, so a modest shortfall of mutant cells would hardly show.</p>'
+          '<p>C4 finds allelic imbalance (allele fraction outside 0.25–0.75) at 4 targets under both count sets: AML5 T1 and PALM08E T4 (SNV), PALM11E T1 and sAML1 T11 (indel).</p></div>')
+    add('</section>')
 
-    # 5. k_min
-    surv_tab = table(sv_head, sv_rows)
-    add('<section id="kmin"><h2>4. k_min and the het-exclusion survivors</h2>'
-        f'<div class="quote"><div class="qlab">Quoted from <a href="{GH}/blob/{VERSIONS_SHA}/docs/versions.md#17-the-wt-depth-threshold-k_min-decided-split-out-to-v4"><code>docs/versions.md</code> §17 @ {VERSIONS_SHA}</a>, “The decision”</div>'
-        + md_block(s17, refs) + md_block(plateau[0], refs) + md_block(disclosure[0], refs) + "</div>"
-        + '<h3>Would the old WT calls survive the new test?</h3><p class="muted">A count only: no threshold, and it does not reopen k_min.</p>'
-          f'<p>The decision replaces the rule “call WT if p ≥ 0.9” with a het-exclusion test. This table counts how many of the old rule\'s WT calls at clonal targets would stay WT '
-          f'({link("Het-exclusion survivor count of the replaced WT clause", 158)}). A call stays WT if p ≥ 0.9, k ≥ 3, and P(X ≤ m) ≤ 0.10 with X ~ Bin(m + k, a_ref). '
-          'v1 never had the old rule. Indels are shown at both a_ref values: their own value (0.102) rests on only 3 targets, and §17 leaves the choice open.</p>' + surv_tab)
     D1html = []
     for vc in ("SNV", "indel"):
         pans = []
@@ -878,52 +911,38 @@ def main():
                       + tview(["patient", "version", "k", "WT-call rate [95 % CI]", "pairs"],
                               [[disp(x.sample), x.ver.replace("ub", "v3-ub"), int(x.n), ci(x.est, x.lo, x.hi), f"{x.pairs:.0f}"] for x in d1[(d1.vc == vc) & d1.ver.isin(["v1", "v3", "ub"])].itertuples()])
                       + "</figure>")
-    add('<h3>D1: how often are tumour cells called WT at each depth?</h3>' + EXPLAIN['D1'] + '' + "".join(D1html) + "</section>")
+    # 4. k_min
+    kneed = lambda a_: next(k_ for k_ in range(3, 200) if (1 - a_) ** (k_ + 1) + (k_ + 1) * a_ * (1 - a_) ** k_ <= 0.10)  # m = 1: P(X <= 1) with X ~ Bin(1 + k, a_ref)
+    def svs(vc, ar, ver):
+        r_ = sget("tum", vc, ar, ver)
+        return f"{int(r_.survivors)} of {int(r_.d5)}"
+    sv_simple = [r[:6] for r in sv_rows]
+    add('<section id="kmin"><h2>4. k_min: how many WT molecules make a WT call?</h2>'
+        '<p><strong>The problem.</strong> A mutant cell is usually heterozygous: it carries both alleles. With only a few molecules at a target, it can show only WT ones by chance. '
+        'It is then called WT although it is mutant, and the fewer molecules, the more often this happens. '
+        '<strong>k_min</strong> is the minimum number of WT molecules (k) a cell needs before it can be called WT.</p>'
+        '<h3>D1: how often are tumour cells called WT at each depth?</h3>' + EXPLAIN['D1'] + "".join(D1html)
+        + '<h3>The decision (for v4; v3 and v3-ub are unchanged)</h3>'
+        f'<p><strong>k_min = 3</strong> for SNVs and indels, recorded in <a href="{GH}/blob/{VERSIONS_SHA}/docs/versions.md#17-the-wt-depth-threshold-k_min-decided-split-out-to-v4"><code>docs/versions.md</code> §17</a>. It goes into v4 with a second change:</p><ul>'
+        '<li><strong>A cell with no mutant molecule</strong> (m = 0) is called WT only if it has at least 3 WT molecules (k ≥ 3).</li>'
+        '<li><strong>A cell with some mutant molecules</strong> (m ≥ 1) can today still be called WT by the rule “p ≥ 0.9”. That rule is replaced by a <em>het-exclusion test</em>: '
+        'the cell is called WT only if p ≥ 0.9, k ≥ 3, and its counts are unlikely for a mutant cell, meaning a heterozygous cell would show this few mutant molecules less than 10 % of the time. Otherwise it is NA.</li></ul>'
+        f'<p>For the test, “heterozygous” means a mutant allele share of a_ref, the low end of what clonal targets show: 0.347 for SNVs. For indels it is 0.102, from only 3 targets, or 0.347; the spec still has to choose. '
+        f'Example: a cell with 1 mutant molecule needs at least {kneed(0.347)} WT molecules to be called WT when a_ref is 0.347, and at least {kneed(0.102)} when a_ref is 0.102.</p>'
+        '<h3>What the het-exclusion test does to today\'s risky WT calls</h3>'
+        '<p>The riskiest WT calls today are those made by the “p ≥ 0.9” rule although the cell had at least one mutant molecule, at clonal targets, where WES says nearly every tumour cell is mutant. '
+        f'The table counts them under v3 and v3-ub, and how many the test would still call WT ({link("Het-exclusion survivor count of the replaced WT clause", 158)}).</p>'
+        + table(["cells", "class", "a_ref", "version", "WT calls by “p ≥ 0.9” with m ≥ 1", "still WT under the test"], sv_simple)
+        + '<div class="posthoc"><div class="phl">What the evidence suggests (post-hoc reading, not pre-registered)</div>'
+          f'<p>Tumour SNV calls of this kind still called WT under the test: {svs("SNV", 0.347, "v3")} under v3, {svs("SNV", 0.347, "ub")} under v3-ub. '
+          f'Indels: {svs("indel", 0.102, "v3")} (v3) and {svs("indel", 0.102, "ub")} (v3-ub) at a_ref 0.102; {svs("indel", 0.347, "v3")} and {svs("indel", 0.347, "ub")} at 0.347. '
+          'These cells have mutant molecules at targets where nearly every tumour cell is mutant, so the test turns most of these likely-wrong WT calls into NA.</p></div></section>')
 
     # 6. PALM14E
-    p14 = []
-    for lay, al in (("UMI", ua), ("call", ca)):
-        g = al[(al["sample"] == "PALM14_E") & (al.tier == "headline") & (al.metric != "U6")]
-        for x in g.itertuples():
-            p14.append([lay, esc(x.alarm), x.vc, esc(x.ver.replace(">", "→").replace("ub", "v3-ub")) if lay == "call" else x.ver, esc(getattr(x, "target", "ALL")),
-                        ci(x.est, x.lo, x.hi), "over the limit" if tf(x.fired) else ("within the limit" if tf(x.evaluable) else "not enough data"), esc(x.eval_basis)])
     rp = num(T("runpair"), ["rows", "MUT_run1", "MUT_run2", "WT_run1", "WT_run2", "count_diff", "call_diff"])
     rp = rp[rp.target.str.match(r"^T\d+$")]
     called = rp.MUT_run1.sum() + rp.WT_run1.sum()
     check("PALM14E v1 run pair: 39 call differences (ticket 109)", int(rp.call_diff.sum()) == 39, int(rp.call_diff.sum()))
-    u5 = num(T("u5"), ["frac", "v2_bundles", "v2_mol_per_bundle", "v1_units_ge1", "v1_units_ge2"])
-    nf = []
-    for m_, arm_, vc_, ver_, lab in [("U8", "reads_per_molecule", "SNV", "v1", "U8 reads per molecule, SNV"), ("U8", "reads_per_molecule", "indel", "v1", "U8 reads per molecule, indel"),
-                                     ("U2", "over_merge", "all", "v1", "U2 v1 over-merge"), ("C6", "own_minus_strict_neg_allT", "indel", "v1", "C6, negative-control cells, all targets")]:
-        g = un[(un.metric == m_) & (un.arm == arm_) & (un.vc == vc_) & (un.ver == ver_)]
-        nf.append([lab, f"{g.delta_noise.iloc[0]:.4f}"])
-    for vc in ("SNV", "indel"):
-        nf.append([f"C1 tumour MUT→WT, {vc}", f"{dn_c1[vc]:.4f}"])
-    p14t = c1[(c1["sample"] == "PALM14_E") & (c1.comp == "tum") & (c1.cl == "clonal") & (c1.target != "ALL") & (c1.frm == "MUT") & c1.trans.isin(["v1>v3", "v3>ub"])]
-    p14rows = []
-    for (tgt, vc), g in sorted(p14t.groupby(["target", "vc"]), key=lambda x: int(x[0][0][1:])):
-        row = [tgt, vc]
-        for tr in ("v1>v3", "v3>ub"):
-            d = {x.to: x.n for x in g[g.trans == tr].itertuples()}
-            row.append(f"{d.get('MUT', 0):.0f} / {d.get('WT', 0):.0f} / {d.get('NA', 0):.0f}")
-        p14rows.append(row)
-    add('<section id="p14"><h2>5. PALM14E deep dive</h2>'
-        '<p>PALM14E is the map\'s deep-dive patient. All 7 of its targets are lymphoid-plausible (CCF ≥ 0.9), so it has <strong>no myeloid-restricted target</strong>. '
-        'That rules out U3\'s reference, C6, C10 and the MR parts of C11 and C12.</p>'
-        '<h3>Run-to-run noise in v1</h3>'
-        f'<p>We ran <code>main</code> twice on PALM14E with the same code, image and inputs. {int(rp.call_diff.sum())} of {called:.0f} calls differ ({rp.call_diff.sum() / called * 100:.2f} %), '
-        f'and {int(rp.count_diff.sum())} rows have different counts. The cause is umi_tools\' hash seed: changing only the seed changes 925 covered rows (ticket 110). v2 gives the same result with either seed.</p>'
-        + table(["target", "rows", "MUT run 1 / 2", "WT run 1 / 2", "rows with count differences", "call differences"],
-                [[x.target, f"{x.rows:.0f}", f"{x.MUT_run1:.0f} / {x.MUT_run2:.0f}", f"{x.WT_run1:.0f} / {x.WT_run2:.0f}", f"{x.count_diff:.0f}", f"{x.call_diff:.0f}"] for x in rp.itertuples()])
-        + table(["δ_noise (largest absolute end of the 95 % CI)", "value"], nf)
-        + '<h3>Is sequencing saturated? (U5)</h3>' + table(["fraction of reads", "v2 bundles", "v2 molecules per bundle", "v1 units (≥ 1 read)", "v1 units (≥ 2 reads)"],
-                                          [[f"{x.frac:g}", f"{x.v2_bundles:.0f}", f"{x.v2_mol_per_bundle:.2f}", f"{x.v1_units_ge1:.0f}", f"{x.v1_units_ge2:.0f}"] for x in u5.itertuples()])
-        + '<p>v2 molecules per bundle keep rising up to 100 % of reads, so the library is not sequenced to saturation.</p>'
-        + '<h3>What happens to each tumour MUT call, per target (kept / →WT / →NA)</h3>'
-        + table(["target", "class", "v1→v3", "v3→v3-ub"], p14rows)
-        + '<h3>All main-check rows for PALM14E</h3>'
-        + table(["layer", "check", "class", "version", "target", "estimate [95 % CI]", "result", "basis"], p14) + "</section>")
-
     # 7. not evaluable
     nev = []
     for lay, al, df in (("UMI", ua, udf), ("call", ca, cdf)):
@@ -938,31 +957,10 @@ def main():
                     continue
                 why = "no stratum (no target of this kind)" if not len(gs) else "; ".join(sorted({f"{x.vc}: {x.eval_basis}" if alarm != "C7 pi vs CCF" else x.eval_basis.split(",")[0] for x in gs.itertuples()}))[:220]
                 nev.append([lay, esc(alarm), esc(ver), disp(s), esc(why)])
-    add('<section id="nev"><h2>6. Not enough data, and why</h2>'
-        '<p>A patient counts for a check if at least one of its groups has enough data. The main reasons a patient drops out:</p><ul>'
-        '<li>PALM14E has no myeloid-restricted target, so it has no U3 reference and no C6.</li>'
-        '<li>U2 needs short-read data, which only the 5 PALM patients have.</li>'
-        '<li>C6 needs at least 1,000 control-cell molecules at myeloid-restricted indels. Only PALM08E and PALM21E have that, and only under v1.</li>'
-        '<li>C1 needs clonal targets; PALM07E and PALM21E have none. C1 selectivity for v3→v3-ub needs at least 30 control-cell MUT calls under v3, and no patient has that many.</li>'
-        '<li>U1 has no v1 result: its v1 bootstrap CIs sit below the estimates, so they cannot be trusted.</li></ul>'
-        '<p>The table lists every patient left out of each main check, with the count its minimum was checked on.</p>'
-        + table(["layer", "check", "version", "patient", "data available (what the minimum is checked on)"], nev) + "</section>")
-
-    # 8. caveats
-    add('<section id="caveats"><h2>7. Caveats and disclosures</h2><ul>'
-        '<li><strong>C7 has little power.</strong> C7 within the limit says little about missed calls (§3).</li>'
-        '<li><strong>The flag rule has no known false-flag rate.</strong> Each check has at most 5 patients and there are many checks, so some flags will appear by chance. A flag says where to look, not that something is wrong.</li>'
-        '<li><strong>v1 is not reproducible run to run,</strong> because umi_tools hashes UMIs with a random seed (§5). Every v1 number is shown with its run-to-run noise.</li>'
-        '<li><strong>Decision inputs seen early (ticket 113).</strong> The first version of call-qc.md (ff3b1d0) showed D2–D5 values before the k_min ticket had fixed α.</li>'
-        '<li><strong>Decision inputs seen early (ticket 114).</strong> The dev saw D3–D5 before the k_min rule was fixed. The rule was then applied mechanically (quoted in §4).</li>'
-        f'<li><strong>call-qc.md @ {CALL_MD_SHA} is wrong on one point.</strong> It says v3→v3-ub moves no tumour MUT call to WT. The counts show {ub_wt_total} ({ub_wt_where}). '
-        'No result or flag changes: the highest rate is 0.010, under the 0.02 limit, so C1 v3→v3-ub stays 0/5. The map and the ticket-149 design repeated the sentence.</li>'
-        '<li><strong>Labelled as post hoc:</strong> the readings under each flag, and the U3 per-target panel with its sensitivity check.</li></ul></section>')
-
     # 9. methods
     inp = [[esc(k), f"<code>{sha[k][:16]}…</code>"] for k in sorted(keys)]
     n_ok = sum(ok for _, ok, _ in ASSERTS)
-    add('<section id="methods"><h2>8. Methods and provenance</h2>'
+    add('<section id="methods"><h2>5. Methods and provenance</h2>'
         '<p><strong>Reference arm</strong>: in U3, negative-control cells × myeloid-restricted targets, reweighted by cluster size to the test arm. '
         '<strong>δ_noise</strong>: the largest absolute end of the 95 % CI of a metric between two runs that should be identical (v1: PALM14E run pair / hash-seed pair); limits use max(stated limit, δ_noise). '
         '<strong>Fixed weights</strong>: each target\'s v1-covered pairs in the compartment. '
@@ -999,7 +997,7 @@ details{margin:.4em 0;font-size:.9em}summary{cursor:pointer;color:var(--text-sec
 nav ol{columns:2;font-size:.92em}blockquote{margin:.5em 0;padding-left:1em;border-left:2px solid var(--rule)}
 footer{margin-top:3em;font-size:.8em;color:var(--text-secondary);border-top:1px solid var(--rule);padding-top:.6em}
 """
-    footer = (f'<footer>Provenance: build <code>{esc(a.build_sha)}</code> (build149.py); inputs SHA-256 in inputs.sha256 and §8; '
+    footer = (f'<footer>Provenance: build <code>{esc(a.build_sha)}</code> (build149.py); inputs SHA-256 in inputs.sha256 and §5; '
               f'frozen summaries umi-qc.md @ {UMI_MD_SHA}, call-qc.md @ {CALL_MD_SHA}; catalogue {CATALOGUE[0]} + {CATALOGUE[1]}; k_min {KMIN_SHA}; '
               f'versions.md @ {VERSIONS_SHA}; confirmation verdict @ {VERDICT_SHA}; T-key SHA-256 {TKEY_SHA256[:16]}…; {n_ok}/{len(ASSERTS)} build assertions hold. '
               'Deterministic: two builds from the same inputs are byte-identical.</footer>')
@@ -1042,11 +1040,11 @@ footer{margin-top:3em;font-size:.8em;color:var(--text-secondary);border-top:1px 
          f"- U5: v2 molecules per bundle {', '.join(f'{x:.2f}' for x in u5.v2_mol_per_bundle)} at {', '.join(f'{x:g}' for x in u5.frac)} of reads (not saturated).",
          "- No myeloid-restricted target, so no U3 reference, C6, C10 or MR-only C11/C12 strata.", "",
          "## Not enough data", "",
-         f"{len(nev)} patient × main-check cells have too little data; the HTML §6 lists each with the count its minimum was checked on. "
+         f"{len(nev)} patient × main-check cells have too little data; the build lists each with the count its minimum was checked on. "
          "Main reasons: PALM14E has no myeloid-restricted target; U2 is PALM-only; C6 needs ≥ 1,000 negative-control molecules at MR indels; "
          "PALM07E and PALM21E have no clonal target; no patient has ≥ 30 negative-control v3 MUT calls at clonal targets.", "",
          "## Provenance", "",
-         f"- Build assertions: {n_ok}/{len(ASSERTS)} hold (list in the HTML §8 and `assertions.tsv`).",
+         f"- Build assertions: {n_ok}/{len(ASSERTS)} hold (list in the HTML §5 and `assertions.tsv`).",
          f"- Catalogue {CATALOGUE[0]} + {CATALOGUE[1]}; T-key SHA-256 `{TKEY_SHA256[:16]}…`; k_min {KMIN_SHA}.",
          "- Code: " + "; ".join(f"{a_} `{c}`" for a_, b, c in CODE) + ".",
          "- Inputs (HPC `q149_report/`, `inputs.sha256`): " + ", ".join(f"{k} `{sha[k][:12]}`" for k in sorted(keys)) + ".", ""]

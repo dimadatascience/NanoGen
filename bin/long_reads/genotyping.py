@@ -174,7 +174,9 @@ def annotate(counts):
 ERROR_COLUMNS = [
     "target_id", "gene", "type", "N", "w", "d", "q_hat", "eps", "P_s", "floor_applied",
 ]
-CONTAMINATION_COLUMNS = ["n_neg_cells", "n_neg_umis", "n_neg_mut", "c_s", "c_ub", "P_null", "mode"]
+CONTAMINATION_COLUMNS = [
+    "n_neg_cells", "n_neg_umis", "n_neg_mut", "c_s", "c_ub", "P_null", "mode", "null_status",
+]
 
 
 def target_error(table, error_floor=1e-4):
@@ -255,6 +257,12 @@ def target_contamination(table, targets, negative_cells, mode="relaxed"):
     upper-bound null min(1, P_s + c_ub) in strict mode (v3-ub). Both c_s and
     c_ub are reported in either mode.
 
+    null_status says why a null can reach 1, from the counts alone and the same
+    in both modes: 'no_negatives' when n_neg_umis = 0 (c_ub = 1; in relaxed
+    mode P_null = P_s and the target stays informative), 'all_negatives_mut'
+    when n_neg_mut = n_neg_umis > 0 (c_s = c_ub = 1), 'ok' otherwise. A target
+    is uninformative when P_null = 1, whatever its null_status.
+
     Parameters:
         table (pd.DataFrame): Output of annotate.
         targets (pd.DataFrame): Output of target_error.
@@ -292,6 +300,11 @@ def target_contamination(table, targets, negative_cells, mode="relaxed"):
     targets["c_ub"] = contamination_upper_bound(targets["n_neg_mut"], targets["n_neg_umis"])
     targets["P_null"] = (targets["P_s"] + targets[MODE_CONTAMINATION[mode]]).clip(upper=1.0)
     targets["mode"] = mode
+    targets["null_status"] = np.select(
+        [targets["n_neg_umis"] == 0, targets["n_neg_mut"] == targets["n_neg_umis"]],
+        ["no_negatives", "all_negatives_mut"],
+        "ok",
+    )
     return targets
 
 
@@ -470,7 +483,12 @@ def call_targets(counts, error_floor=1e-4, min_mut_umis=1, snv_min_base_quality=
     table["negative_control"] = table["cell"].isin(negative_cells)
 
     mut, wt = table["MUT"].values, table["WT"].values
-    table["p"], table["genotype"] = call(mut, wt, table["P_null"].values, min_mut_umis)
+    p, calls = call(mut, wt, table["P_null"].values, min_mut_umis)
+    # The uninformative-target guard: where P_null = 1 no count of MUT UMIs can
+    # reject the null, so every cell is NA rather than WT (call() alone would
+    # call WT at m = 0, k >= 2 and at p = 1). p stays as computed.
+    calls[table["P_null"].values >= 1.0] = np.nan
+    table["p"], table["genotype"] = p, calls
     table["het_detect_lb"] = het_detect_lb(wt, table["genotype"].values)
 
     targets = targets.merge(
@@ -504,7 +522,8 @@ def summarise_contamination(table, targets):
     """
     Summarise the negative-control cells and the contamination estimates for
     genotype.log: how many negative-control cells the sample has, the targets
-    with c_s > 0 and their c_s, and the MUT calls left in negative-control
+    with c_s > 0 and their c_s, the uninformative targets (P_null = 1, every
+    call NA) with their null_status, and the MUT calls left in negative-control
     cells. Without negative-control cells the lines say so and c_s is 0.
 
     Parameters:
@@ -521,9 +540,19 @@ def summarise_contamination(table, targets):
         c_s_line += ": " + ", ".join(
             f"{t} ({c:.4g})" for t, c in zip(contaminated["target_id"], contaminated["c_s"])
         )
+    uninformative = targets[targets["P_null"] >= 1.0]
+    uninformative_line = (
+        f"Uninformative targets (P_null = 1): {len(uninformative)} of {len(targets)}"
+    )
+    if len(uninformative):
+        uninformative_line += ": " + ", ".join(
+            f"{t} ({s})"
+            for t, s in zip(uninformative["target_id"], uninformative["null_status"])
+        )
     return [
         f"Negative-control cells: {n_negative}",
         c_s_line,
+        uninformative_line,
         f"MUT calls in negative-control cells: {int(targets['n_MUT_neg'].sum())}",
     ]
 

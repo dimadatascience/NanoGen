@@ -72,14 +72,15 @@ nextflow_workflow {
             // UMIs make it undetermined. Every MUT call but DEL's (m = 2) rests
             // on a single MUT UMI. Without negative-control cells there is no
             // contamination estimate (c_s = 0, P_null = P_s in the default
-            // relaxed mode; its bound c_ub is 1) and no one-UMI test.
+            // relaxed mode, where null_status no_negatives stays informative;
+            // its bound c_ub is 1) and no one-UMI test.
             assert path(workflow.out.targets.get(0).get(1)).readLines() == [
-                "target_id,gene,type,N,w,d,q_hat,eps,P_s,floor_applied,n_neg_cells,n_neg_umis,n_neg_mut,c_s,c_ub,P_null,mode,min_base_qual,wt_reads,wt_altlike_reads,wt_altlike_frac,mixed_discarded,subnmin_umis,subnmin_reads,n_MUT,n_WT,n_undet,n_MUT_single_umi,n_MUT_neg,one_umi_mut_frac_neg,one_umi_mut_frac_other",
-                "chrF:301:A>G,SNV1,SNV,3,1,2,0.16666666666666666,0.0001,0.16666666666666666,False,0,0,0,0.0,1.0,0.16666666666666666,relaxed,20,,,,0,2,4,0,0,3,0,0,,",
-                "chrF:701:A>G,SNV2,SNV,2,0,2,0.0,0.0001,0.0001,True,0,0,0,0.0,1.0,0.0001,relaxed,20,,,,0,1,0,1,0,2,1,0,,",
-                "chrF:1002:T>-TTA,DEL,INDEL,3,0,1,0.0,0.0001,0.0001,True,0,0,0,0.0,1.0,0.0001,relaxed,0,4,0,0.0,0,0,0,1,0,2,0,0,,",
-                "chrF:1301:A>+GTC,INS,INDEL,2,0,1,0.0,0.0001,0.0001,True,0,0,0,0.0,1.0,0.0001,relaxed,0,4,0,0.0,0,0,0,1,0,2,1,0,,",
-                "chrF:1602:T>-T,HP,INDEL,2,0,1,0.0,0.0001,0.0001,True,0,0,0,0.0,1.0,0.0001,relaxed,0,4,0,0.0,0,0,0,1,0,2,1,0,,",
+                "target_id,gene,type,N,w,d,q_hat,eps,P_s,floor_applied,n_neg_cells,n_neg_umis,n_neg_mut,c_s,c_ub,P_null,mode,null_status,min_base_qual,wt_reads,wt_altlike_reads,wt_altlike_frac,mixed_discarded,subnmin_umis,subnmin_reads,n_MUT,n_WT,n_undet,n_MUT_single_umi,n_MUT_neg,one_umi_mut_frac_neg,one_umi_mut_frac_other",
+                "chrF:301:A>G,SNV1,SNV,3,1,2,0.16666666666666666,0.0001,0.16666666666666666,False,0,0,0,0.0,1.0,0.16666666666666666,relaxed,no_negatives,20,,,,0,2,4,0,0,3,0,0,,",
+                "chrF:701:A>G,SNV2,SNV,2,0,2,0.0,0.0001,0.0001,True,0,0,0,0.0,1.0,0.0001,relaxed,no_negatives,20,,,,0,1,0,1,0,2,1,0,,",
+                "chrF:1002:T>-TTA,DEL,INDEL,3,0,1,0.0,0.0001,0.0001,True,0,0,0,0.0,1.0,0.0001,relaxed,no_negatives,0,4,0,0.0,0,0,0,1,0,2,0,0,,",
+                "chrF:1301:A>+GTC,INS,INDEL,2,0,1,0.0,0.0001,0.0001,True,0,0,0,0.0,1.0,0.0001,relaxed,no_negatives,0,4,0,0.0,0,0,0,1,0,2,1,0,,",
+                "chrF:1602:T>-T,HP,INDEL,2,0,1,0.0,0.0001,0.0001,True,0,0,0,0.0,1.0,0.0001,relaxed,no_negatives,0,4,0,0.0,0,0,0,1,0,2,1,0,,",
             ]
 
             // The mode, the existing lines, the call summary, then the contamination lines
@@ -104,6 +105,7 @@ nextflow_workflow {
                 "min_mut_umis: 1",
                 "Negative-control cells: 0",
                 "Targets with c_s > 0: 0 of 5",
+                "Uninformative targets (P_null = 1): 0 of 5",
                 "MUT calls in negative-control cells: 0",
             ]
 
@@ -158,9 +160,12 @@ nextflow_workflow {
                 [c_s: "0.5", P_null: "0.6666666666666666", genotype: "", negative_control: "True"]
             assert crows.findAll { it.cell != "AAACCCAAGAAACACT" }.every { it.negative_control == "False" }
 
-            assert path(workflow.out.gt_log.get(0).get(1)).readLines().takeRight(3) == [
+            assert rows.collect { it.null_status } == ["ok"] + ["no_negatives"] * 4
+
+            assert path(workflow.out.gt_log.get(0).get(1)).readLines().takeRight(4) == [
                 "Negative-control cells: 1",
                 "Targets with c_s > 0: 1 of 5: chrF:301:A>G (0.5)",
+                "Uninformative targets (P_null = 1): 0 of 5",
                 "MUT calls in negative-control cells: 0",
             ]
         }
@@ -194,7 +199,9 @@ nextflow_workflow {
             // Both estimates are reported; the null uses the bound. At SNV1 the
             // negative-control cell shows 1 MUT of 2 UMIs: c_s = 0.5 and
             // c_ub = Beta^-1(0.95; 2, 1) = sqrt(0.95). The other targets have no
-            // negative-control UMI, so c_ub = 1. Every P_null reaches 1.
+            // negative-control UMI, so c_ub = 1. Every P_null reaches 1: SNV1's
+            // through P_s + c_ub > 1 (null_status ok), the others' through
+            // no_negatives.
             def targets = path(workflow.out.targets.get(0).get(1)).readLines()
             def header = targets[0].split(",", -1).toList()
             def rows = targets.drop(1).collect { [header, it.split(",", -1).toList()].transpose().collectEntries() }
@@ -203,16 +210,24 @@ nextflow_workflow {
             assert snv1.c_s == "0.5"
             assert Math.abs((snv1.c_ub as double) - Math.sqrt(0.95)) < 1e-12
             assert rows.findAll { it.target_id != "chrF:301:A>G" }.every { it.c_s == "0.0" && it.c_ub == "1.0" }
+            assert rows.collect { it.null_status } == ["ok"] + ["no_negatives"] * 4
 
-            // The relaxed run's four MUT calls are all lost
+            // The relaxed run's four MUT calls are all lost, and every target
+            // is uninformative: every cell is NA, none WT
             def calls = path(workflow.out.genotypes.get(0).get(1)).readLines()
             def cheader = calls[0].split(",", -1).toList()
             def crows = calls.drop(1).collect { [cheader, it.split(",", -1).toList()].transpose().collectEntries() }
-            assert crows.every { it.P_null == "1.0" && it.genotype != "MUT" }
+            assert crows.every { it.P_null == "1.0" && it.genotype == "" }
 
             def log = path(workflow.out.gt_log.get(0).get(1)).readLines()
             assert log[0] == "Genotyping mode: strict"
             assert log.contains("MUT calls: 0")
+            assert log.contains("WT calls: 0")
+            assert log.contains(
+                "Uninformative targets (P_null = 1): 5 of 5: chrF:301:A>G (ok), " +
+                "chrF:701:A>G (no_negatives), chrF:1002:T>-TTA (no_negatives), " +
+                "chrF:1301:A>+GTC (no_negatives), chrF:1602:T>-T (no_negatives)"
+            )
 
             assert snapshot(calls).match()
         }

@@ -61,7 +61,9 @@ OUTPUT_COLUMNS = [
 ERROR_COLUMNS = [
     "target_id", "gene", "type", "N", "w", "d", "q_hat", "eps", "P_s", "floor_applied",
 ]
-CONTAMINATION_COLUMNS = ["n_neg_cells", "n_neg_umis", "n_neg_mut", "c_s", "c_ub", "P_null", "mode"]
+CONTAMINATION_COLUMNS = [
+    "n_neg_cells", "n_neg_umis", "n_neg_mut", "c_s", "c_ub", "P_null", "mode", "null_status",
+]
 TARGET_COLUMNS = ERROR_COLUMNS + CONTAMINATION_COLUMNS + [
     "min_base_qual", "wt_reads", "wt_altlike_reads", "wt_altlike_frac",
     "mixed_discarded", "subnmin_umis", "subnmin_reads",
@@ -540,12 +542,12 @@ def test_cli_writes_the_targets_csv_without_an_index(tmp_path):
     # The indel diagnostic columns are empty at the SNV, and wt_altlike_frac at
     # the indel, which has no WT reads
     # Without --negative_cells: no negative-control cells, c_s = 0, c_ub = 1,
-    # P_null = P_s in the default relaxed mode, and the one-UMI test has no
-    # cells on either side at these targets
+    # P_null = P_s in the default relaxed mode (null_status no_negatives, still
+    # informative), and the one-UMI test has no cells on either side here
     assert lines == [
         ",".join(TARGET_COLUMNS),
-        "chrF:301:A>G,SNV1,SNV,8,0,2,0.0,0.0001,0.0001,True,0,0,0,0.0,1.0,0.0001,relaxed,20,,,,0,0,0,2,0,0,1,0,,",
-        "chrF:1602:T>-T,HP,INDEL,2,0,1,0.0,0.0001,0.0001,True,0,0,0,0.0,1.0,0.0001,relaxed,0,0,0,,0,0,0,1,0,0,1,0,,",
+        "chrF:301:A>G,SNV1,SNV,8,0,2,0.0,0.0001,0.0001,True,0,0,0,0.0,1.0,0.0001,relaxed,no_negatives,20,,,,0,0,0,2,0,0,1,0,,",
+        "chrF:1602:T>-T,HP,INDEL,2,0,1,0.0,0.0001,0.0001,True,0,0,0,0.0,1.0,0.0001,relaxed,no_negatives,0,0,0,,0,0,0,1,0,0,1,0,,",
     ]
 
 
@@ -568,6 +570,7 @@ def test_cli_log_keeps_the_existing_lines_then_summarises_the_calls(tmp_path):
     assert lines[18:] == [
         "Negative-control cells: 0",
         "Targets with c_s > 0: 0 of 2",
+        "Uninformative targets (P_null = 1): 0 of 2",
         "MUT calls in negative-control cells: 0",
     ]
 
@@ -607,8 +610,14 @@ def test_cli_strict_mode_calls_with_the_upper_bound(tmp_path):
     rows = [dict(zip(OUTPUT_COLUMNS, line.split(","))) for line in lines[1:]]
     assert [r["P_null"] for r in rows] == [targets[0]["P_null"], "1.0", targets[0]["P_null"]]
     # Relaxed mode calls c1 MUT at the indel (P_null = P_s); under the bound
-    # no cell is MUT (p 0.98 for c1 at the SNV, 1 at the indel)
+    # no cell is MUT (p 0.98 for c1 at the SNV, 1 at the indel), and the
+    # uninformative indel is NA, not WT
     assert "MUT" not in [r["genotype"] for r in rows]
+    assert rows[1]["genotype"] == ""
+    assert [t["null_status"] for t in targets] == ["ok", "no_negatives"]
+
+    log = (tmp_path / "genotype.log").read_text().splitlines()
+    assert "Uninformative targets (P_null = 1): 1 of 2: chrF:1602:T>-T (no_negatives)" in log
 
 
 def test_cli_refuses_an_unknown_mode(tmp_path):
@@ -964,6 +973,98 @@ def test_both_modes_carry_c_s_c_ub_and_the_mode_in_the_same_columns(mode):
     assert targets["c_ub"].tolist() == pytest.approx([0.21611, 0.25887], abs=1e-5)
 
 
+# The uninformative-target guard (#142): P_null = 1 gives NA, in both modes
+
+
+def guard_counts():
+    """An SNV whose negative-control cell t1 shows only MUT UMIs (x = n = 2, so
+    c_s = c_ub = 1 and P_null = 1 in both modes), and a deletion with a usable
+    null (t1: 0 MUT of 10). Cells c1-c4 cover both targets; c1 and c4 have no
+    MUT UMI and k >= 2, which call() alone calls WT."""
+    return collapsed(
+        snv("t1", 0, 2, 0),
+        snv("c1", 3, 0, 0), snv("c2", 1, 2, 0), snv("c3", 0, 4, 0), snv("c4", 2, 0, 0),
+        deletion("t1", 10, 0, 0),
+        deletion("c1", 3, 0, 0), deletion("c2", 0, 2, 0), deletion("c3", 1, 1, 0),
+        deletion("c4", 2, 0, 0),
+    )
+
+
+@pytest.mark.parametrize("mode", ["relaxed", "strict"])
+def test_a_target_whose_null_reaches_1_is_na_in_every_cell(mode):
+    table, targets = gt.call_targets(guard_counts(), negative_cells={"t1"}, mode=mode)
+
+    at_snv = table[table["target_id"] == "chrF:301:A>G"]
+    assert targets["P_null"].tolist()[0] == 1.0
+    # Every cell is NA, including c1 and c4 (m = 0, k >= 2), and no WT
+    assert at_snv["genotype"].isna().all()
+    assert at_snv["het_detect_lb"].isna().all()
+    assert targets[["n_MUT", "n_WT", "n_undet"]].values.tolist()[0] == [0, 0, 5]
+
+
+@pytest.mark.parametrize("mode", ["relaxed", "strict"])
+def test_the_guard_leaves_targets_with_a_null_below_1_as_call_makes_them(mode):
+    # The deletion's calls are what call() gives with its P_null: c1 and c4 WT
+    # (m = 0, k >= 2), c2 and c3 MUT in relaxed mode
+    table, targets = gt.call_targets(guard_counts(), negative_cells={"t1"}, mode=mode)
+
+    at_del = table[table["target_id"] == "chrF:1002:T>-TTA"]
+    p_null = targets["P_null"].tolist()[1]
+    assert p_null < 1
+    _, expected = gt.call(at_del["MUT"].values, at_del["WT"].values,
+                          np.full(len(at_del), p_null))
+    assert at_del["genotype"].fillna("NA").tolist() == pd.Series(expected).fillna("NA").tolist()
+    assert at_del.set_index("cell").loc[["c1", "c4"], "genotype"].tolist() == ["WT", "WT"]
+
+
+@pytest.mark.parametrize("mode", ["relaxed", "strict"])
+def test_the_guard_changes_no_mut_call_and_no_p(mode):
+    # Only WT turns into NA: MUT calls and p are those of call() with each
+    # row's P_null, at every target
+    table, _ = gt.call_targets(guard_counts(), negative_cells={"t1"}, mode=mode)
+    p, expected = gt.call(table["MUT"].values, table["WT"].values, table["P_null"].values)
+
+    assert (table["genotype"] == "MUT").tolist() == (expected == "MUT").tolist()
+    assert table["p"].tolist() == pytest.approx(p.tolist(), nan_ok=True)
+    assert ((expected == "WT") & table["genotype"].isna()).sum() > 0
+
+
+def test_strict_mode_without_negative_umis_is_na_not_wt():
+    # No negative-control UMIs: c_ub = 1, P_null = 1. Relaxed mode keeps
+    # P_null = P_s there and calls the cell WT.
+    strict, _ = gt.call_targets(collapsed(snv("c1", 3, 0, 0)), mode="strict")
+    relaxed, _ = gt.call_targets(collapsed(snv("c1", 3, 0, 0)), mode="relaxed")
+
+    assert strict["genotype"].isna().all()
+    assert relaxed["genotype"].tolist() == ["WT"]
+
+
+@pytest.mark.parametrize("mode", ["relaxed", "strict"])
+def test_null_status_says_why_the_null_is_thin_or_full(mode):
+    # SNV: t1 shows 2 MUT of 2 (all_negatives_mut); deletion: 0 MUT of 10
+    # (ok); insertion: no negative-control UMI (no_negatives)
+    counts = pd.concat([
+        guard_counts(),
+        collapsed(("chrF", 1301, "A", "+GTC", "INS", 2, 1, 0, "c1")),
+    ])
+    _, targets = gt.call_targets(counts, negative_cells={"t1"}, mode=mode)
+
+    assert targets["null_status"].tolist() == ["all_negatives_mut", "ok", "no_negatives"]
+
+
+def test_no_negatives_stays_informative_in_relaxed_mode_only():
+    # Relaxed: P_null = P_s, the cell is called. Strict: P_null = 1, NA.
+    counts = collapsed(snv("c1", 1, 2, 0))
+    relaxed_calls, relaxed = gt.call_targets(counts, mode="relaxed")
+    strict_calls, strict = gt.call_targets(counts, mode="strict")
+
+    assert relaxed["null_status"].tolist() == strict["null_status"].tolist() == ["no_negatives"]
+    assert relaxed["P_null"].tolist() == [1e-4]
+    assert relaxed_calls["genotype"].tolist() == ["MUT"]
+    assert strict["P_null"].tolist() == [1.0]
+    assert strict_calls["genotype"].isna().all()
+
+
 def test_an_unknown_mode_is_refused():
     with pytest.raises(ValueError, match="relaxed"):
         gt.call_targets(mode_counts(), mode="lenient")
@@ -1009,8 +1110,28 @@ def test_contamination_summary_without_negative_cells():
     assert gt.summarise_contamination(table, targets) == [
         "Negative-control cells: 0",
         "Targets with c_s > 0: 0 of 2",
+        "Uninformative targets (P_null = 1): 0 of 2",
         "MUT calls in negative-control cells: 0",
     ]
+
+
+@pytest.mark.parametrize("mode", ["relaxed", "strict"])
+def test_contamination_summary_lists_the_uninformative_targets(mode):
+    table, targets = gt.call_targets(guard_counts(), negative_cells={"t1"}, mode=mode)
+
+    assert gt.summarise_contamination(table, targets)[2] == \
+        "Uninformative targets (P_null = 1): 1 of 2: chrF:301:A>G (all_negatives_mut)"
+
+
+def test_contamination_summary_lists_strict_targets_without_negatives():
+    table, targets = gt.call_targets(
+        collapsed(snv("c1", 2, 1, 0), deletion("c1", 2, 0, 0)), mode="strict"
+    )
+
+    assert gt.summarise_contamination(table, targets)[2] == (
+        "Uninformative targets (P_null = 1): 2 of 2: "
+        "chrF:301:A>G (no_negatives), chrF:1002:T>-TTA (no_negatives)"
+    )
 
 
 def test_contamination_summary_names_the_targets_with_c_s_and_counts_leaks():
@@ -1024,6 +1145,7 @@ def test_contamination_summary_names_the_targets_with_c_s_and_counts_leaks():
     assert gt.summarise_contamination(table, targets) == [
         "Negative-control cells: 2",
         "Targets with c_s > 0: 1 of 2: chrF:301:A>G (0.09524)",
+        "Uninformative targets (P_null = 1): 0 of 2",
         "MUT calls in negative-control cells: 1",
     ]
 
@@ -1049,8 +1171,9 @@ def test_cli_negative_cells_set_c_s_for_the_named_sample(tmp_path):
     assert snv_target[TARGET_COLUMNS.index("c_s")] == "0.3333333333333333"
 
     log = (tmp_path / "genotype.log").read_text().splitlines()
-    assert log[-3] == "Negative-control cells: 1"
-    assert log[-2] == "Targets with c_s > 0: 1 of 2: chrF:301:A>G (0.3333)"
+    assert log[-4] == "Negative-control cells: 1"
+    assert log[-3] == "Targets with c_s > 0: 1 of 2: chrF:301:A>G (0.3333)"
+    assert log[-2] == "Uninformative targets (P_null = 1): 0 of 2"
 
 
 def test_cli_negative_cells_of_another_sample_are_ignored(tmp_path):

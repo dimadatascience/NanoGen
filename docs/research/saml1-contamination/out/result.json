@@ -1,0 +1,160 @@
+{
+ "summary": {
+  "n_cells": {
+   "NEG_prod": 1073,
+   "NEG_rule": 862,
+   "NEG_clean": 663,
+   "NEG_clean_0.05": 658,
+   "NEG_clean_0.20": 712,
+   "NEG_rule_tme": 753,
+   "PROD_absent": 215,
+   "PROD_myeloid": 29,
+   "PROD_only": 244,
+   "RULE_only": 33,
+   "TUM": 2571,
+   "TUM84": 2438,
+   "NEG_rule_T": 525,
+   "NEG_rule_B": 179,
+   "NEG_rule_NK": 158,
+   "NEG_clean_T": 436,
+   "NEG_clean_B": 96,
+   "NEG_clean_NK": 131,
+   "X_T_CD4_tme": 290,
+   "X_T_CD4_nontme": 0,
+   "X_T_CD8_tme": 227,
+   "X_T_CD8_nontme": 0,
+   "X_T_gd_tme": 0,
+   "X_T_gd_nontme": 8,
+   "X_NK_cells_tme": 158,
+   "X_NK_cells_nontme": 0,
+   "X_B_early_tme": 0,
+   "X_B_early_nontme": 101,
+   "X_B_mature_tme": 78,
+   "X_B_mature_nontme": 0,
+   "X_Plasma_tme": 0,
+   "X_Plasma_nontme": 0,
+   "X_NEG_rule_nontme": 109,
+   "X_flagged_0.10": 199
+  },
+  "n_cells_in_run": {
+   "NEG_prod": 766,
+   "NEG_rule": 691,
+   "NEG_clean": 516,
+   "NEG_clean_0.05": 512,
+   "NEG_clean_0.20": 555,
+   "NEG_rule_tme": 591,
+   "PROD_absent": 56,
+   "PROD_myeloid": 29,
+   "PROD_only": 85,
+   "RULE_only": 10,
+   "TUM": 2422,
+   "TUM84": 2394,
+   "NEG_rule_T": 406,
+   "NEG_rule_B": 154,
+   "NEG_rule_NK": 131,
+   "NEG_clean_T": 334,
+   "NEG_clean_B": 75,
+   "NEG_clean_NK": 107,
+   "X_T_CD4_tme": 217,
+   "X_T_CD4_nontme": 0,
+   "X_T_CD8_tme": 182,
+   "X_T_CD8_nontme": 0,
+   "X_T_gd_tme": 0,
+   "X_T_gd_nontme": 7,
+   "X_NK_cells_tme": 131,
+   "X_NK_cells_nontme": 0,
+   "X_B_early_tme": 0,
+   "X_B_early_nontme": 93,
+   "X_B_mature_tme": 61,
+   "X_B_mature_nontme": 0,
+   "X_Plasma_tme": 0,
+   "X_Plasma_nontme": 0,
+   "X_NEG_rule_nontme": 100,
+   "X_flagged_0.10": 175
+  },
+  "flagged": {
+   "0.05": 204,
+   "0.1": 199,
+   "0.2": 150
+  },
+  "marker_genes_found": 15,
+  "tum_median_fM": 0.0007961783439490446,
+  "frozen_c_s_reproduced": true
+ },
+ "criteria": {
+  "list_artefact": false,
+  "misannotation": true,
+  "c_TRUNK": {
+   "NEG_prod": 0.34121621621621623,
+   "NEG_rule": 0.290448343079922,
+   "NEG_clean": 0.09854014598540146
+  }
+ },
+ "prop": {
+  "lr": 15.002304527391061,
+  "phi": 1.2751248541136337,
+  "df": 4,
+  "kappa": 0.22743120988649138,
+  "p": 0.019184120173253005,
+  "targets": [
+   "T7",
+   "T8",
+   "T9",
+   "T10",
+   "T11"
+  ],
+  "r_t": {
+   "T7": 0.6726693227091635,
+   "T8": 0.4913678618857901,
+   "T9": 0.12625,
+   "T10": 0.24772267993160269,
+   "T11": 0.27946319470779085
+  }
+ },
+ "expression": {
+  "kappa0": 0.0,
+  "kappa0_genes_finite": 6,
+  "kappa0_genes_n": 8,
+  "trunk_obs_over_pred": Infinity
+ },
+ "cooc": {
+  "T8": {
+   "n_cells": 8,
+   "table": [
+    [
+     0,
+     0
+    ],
+    [
+     4,
+     4
+    ]
+   ],
+   "odds": NaN,
+   "p": 1.0
+  },
+  "T1": {
+   "n_cells": 9,
+   "table": [
+    [
+     0,
+     1
+    ],
+    [
+     3,
+     5
+    ]
+   ],
+   "odds": 0.0,
+   "p": 1.0
+  }
+ },
+ "eps": 0.005,
+ "quick": false,
+ "B": {
+  "boot": 4000,
+  "perm": 10000,
+  "od": 10000,
+  "sims": 1000
+ }
+}

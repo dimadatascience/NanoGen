@@ -216,6 +216,22 @@ _Avoid_: het dropout, allelic dropout
 At one target in one compartment, the fraction of called cells (MUT or WT) that are called MUT. It is estimated from calls, so it mixes clonality with allelic expression and per-cell detection.
 _Avoid_: VAF, allele frequency (those are per-molecule, not per-cell)
 
+**Carrier fraction**:
+At one target, the fraction of a cell state's covered tumour-compartment cells that carry the mutation. Unlike the clone fraction it describes prevalence, not detection, and it is never read off calls. It is conditional on coverage, and coverage depends on how strongly the target gene is expressed in each cell state.
+_Avoid_: clone fraction, single-cell CF (both are detection), CCF (a bulk DNA estimate)
+
+**Cell state**:
+A group of tumour-compartment cells defined from expression alone, never from genotype: an annotated cell type (HSC_MPP, early myeloid, late myeloid) or a genotype-blind cluster.
+_Avoid_: cluster (when the annotated cell type is meant), differentiation stage (no trajectory is fitted)
+
+**Subclone**:
+The tumour-compartment cells that carry a subclonal locus's mutation. Subclones may be nested or branching, so two subclones can overlap, and several loci can mark the same subclone. With one patient per mutation, a difference between a subclone and the rest of the tumour compartment cannot be attributed to the mutation itself.
+_Avoid_: MUT cells (a set of calls, not a group of cells), mutant clone (when the mutation's effect is implied)
+
+**Pre-specified, not blind**:
+The label for an analysis fixed in writing before it was run, on data whose relevant pattern had already been seen. It cannot confirm a hypothesis; it can estimate, and it can fail to reproduce a pattern.
+_Avoid_: confirmatory, pre-registered (when the data had already been seen)
+
 **Single-cell CF**:
 The clone fraction of a patient's tumour compartment at a locus, as the reports name it. It describes detection, not prevalence.
 _Avoid_: CCF, clonal fraction, prevalence

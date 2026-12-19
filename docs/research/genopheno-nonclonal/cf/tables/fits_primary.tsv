@@ -1,0 +1,2 @@
+sample	T	driver	subclone	fit_allowed	stop_reason	positive_control	not_robust_to_sim
+AML5	T16	False	AML5:S1	False	gate 2 failed; gate 3 failed	yes	a_drift_f0.5

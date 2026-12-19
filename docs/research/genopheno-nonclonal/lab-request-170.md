@@ -30,6 +30,11 @@ RNA–DNA detectability bound (gate 4: lower 95 % bound of a − e ≥ 0.15).
 | PALM11E T3 | 1,032 | 0 (fails at any scale) | 0.17 | 0.18 / 0.26 / 0.35 | 0.28 / 0.32 |
 | PALM11E T4, T5 | 232, 1,321 | 0 (allele silent) | – | – | – |
 
+**The depth needed at the eligible target.** decisions-166 §10 asks for the depth needed at the eligible targets.
+The only one, AML5 T16, needs none: it is powered at its current depth. Its power of 1.00 is optimistic, though,
+because it was simulated with the tumour-dominated background (results-170, review notes). The depth figures above
+are therefore for the near-miss targets, which are the ones new data could make eligible.
+
 **Cells, not molecules per cell, are the limit.**
 
 - At the overdispersion these targets show (ρ ≈ 0.77), a carrier cell expresses either mostly mutant or mostly

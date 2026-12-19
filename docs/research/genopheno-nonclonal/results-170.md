@@ -48,9 +48,12 @@ The lab request is [`lab-request-170.md`](lab-request-170.md). Every statement h
 ## Reading
 
 - **A per-target overdispersion.** One ρ held out from other patients' clonal targets doesn't describe every target.
-  The referent ρ spans 0.05–0.98. A carrier-fraction model that fixes ρ needs a per-target ρ, and that can't be
-  estimated without the state split the protocol forbids. Any future protocol has to settle this first, for instance
-  with a per-target ρ fitted on the target's own clonal companions or on a second sample.
+  The referent ρ spans 0.05–0.98.
+  - A per-target ρ *can* be fitted from pooled data, with no state split, as #113 C7 did.
+  - But at a non-clonal target, ρ trades off against f and a, so a pooled per-target ρ is weakly identified there.
+  - decisions-166 §4.3 held ρ out by patient for that reason. Any future protocol has to choose between that
+    misfit and this weak identification. It might use a ρ from the same target in a second sample, or from clonal
+    targets of the same patient and gene class.
 - **Flagged nulls matter for carrier fractions.**
   - The one eligible target has a flagged null (c_s 0.10 in negatives, against e 0.005 in tumour non-carriers).
     Its negatives read MUT more often than its tumour non-carriers do.
@@ -58,6 +61,38 @@ The lab request is [`lab-request-170.md`](lab-request-170.md). Every statement h
     #171 question. It belongs with #171's sorted-fraction request.
 - **No genotype–phenotype statement can be made from this data.** That covers this target and every other.
   decisions-166 §11 still describes what can honestly be told: the methods story, not a biological one.
+
+## Deviations and review notes
+
+A two-axis code review (standards and spec) ran after Stage C. Nothing in the tagged code was changed in response.
+Its findings are recorded here instead:
+
+- **Louvain labels for AML5 were computed.** decisions-166 §3 says "existing … Louvain clusters … reused, not
+  recomputed". AML5 had none, so they were computed with the same recipe and seed before any fit, and frozen by
+  checksum. This is a **deviation**, though a descriptive-only one. They were never used, because AML5 was stopped.
+- **Gate 1's pass rule was read as applying to the correctly specified model** (addendum §6). Taken literally,
+  decisions-166 §6.1 also applies type I ≤ 0.06 and coverage ≥ 0.93 to the misspecified scenarios. Under that
+  reading **gate 1 fails** too: a drift gives type I 0.47, and ρ × 0.5 gives coverage 0.85–0.90. Either way the
+  outcome is the same, since AML5 is stopped by gates 2 and 3.
+- **Gate 1 measured coverage of the profile intervals only.** The bootstrap fallback was not included. No simulated
+  interval reached a boundary (`boundary_*` = 0 in `gate1_summary.tsv`), so this changes nothing here.
+- **Power used the joint background** (e = 0.005, dominated by the tumour non-carriers). It did not use the negatives'
+  own rate (c_s = 0.103). decisions-166 §7 says "the target's own fitted a and c". In the joint model e *is* the
+  fitted c, but this hid the conflict that gate 3 then caught. AML5 T16's power of 1.00 is therefore optimistic.
+- **The "a free per state" sensitivity** (`fits.sens`) fits each state alone with e free and no ≥ 3-molecule filter.
+  decisions-166 §4.5 notes a is "identified only by cells with ≥ 3 molecules". It never ran.
+- **Subclone grouping** (`stage_a.collect`) used WES CCF overlap only, not co-occurrence. With one eligible target
+  there was nothing to group.
+- **Robustness rule.** A sensitivity is also "not robust" when a pairwise Δf changes sign. This is an addition to
+  decisions-166 §4.5, fixed in the addendum before any fit.
+- **Stage order** (commit times against Slurm submit times, 19 Dec 2026):
+  - addendum commit `3bde7d1` at 12:58:41;
+  - gate jobs submitted at 12:59:05;
+  - gate-1 collect finished at 13:02:08;
+  - Stage B commit `a320270` at 13:02:53;
+  - Stage C job submitted at 13:02:59.
+- **Tests.** `cf/test_*.py` sit outside `tests/` and are not run by CI. They were run by hand in the pinned v3 image:
+  15 passed.
 
 ## Provenance
 

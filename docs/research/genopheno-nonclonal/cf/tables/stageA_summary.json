@@ -1,0 +1,28 @@
+{
+ "eligible": [
+  [
+   "AML5",
+   "T16"
+  ]
+ ],
+ "markers": [
+  [
+   "AML5",
+   "T16"
+  ]
+ ],
+ "pos_controls": [
+  [
+   "PALM14_E",
+   "T6"
+  ],
+  [
+   "PALM14_E",
+   "T7"
+  ],
+  [
+   "AML5",
+   "T3"
+  ]
+ ]
+}

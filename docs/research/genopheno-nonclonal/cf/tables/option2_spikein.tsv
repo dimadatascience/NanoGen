@@ -1,0 +1,2 @@
+sample	T	cells	mean_post	frac_post_gt_0_9	frac_post_lt_0_1	d	alpha	power	option2_runs
+AML5	T16	1156	0.21197515513867762	0.20847750865051903	0.7906574394463668	0.25	0.001	0.539	False

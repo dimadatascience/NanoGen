@@ -1,0 +1,19 @@
+[
+ {
+  "sample": "AML5",
+  "T": "T16",
+  "type1_correct": 0.0565,
+  "coverage_min_correct": 0.9385,
+  "pass_": true,
+  "misspecified_type1": {
+   "a_drift_f0.5": 0.4665,
+   "c_by_state": 0.0535,
+   "c_x1.66": 0.054,
+   "rho_x0.5": 0.053,
+   "rho_x2": 0.0515
+  },
+  "not_robust_to": [
+   "a_drift_f0.5"
+  ]
+ }
+]

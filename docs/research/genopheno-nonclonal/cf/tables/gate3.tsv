@@ -1,0 +1,2 @@
+sample	T	neg_cells	pseudo_cells	pseudo_umis	pseudo_mut	ref_neg_umis	ref_neg_mut	a	e	f_pseudo	lo	hi	ci	gate3_pass
+AML5	T16	57	28	65	7	61	6	0.9677611989327455	0.0026319352290960804	0.07221887532455969	0.011313410785401866	0.20950312867501142	profile	False

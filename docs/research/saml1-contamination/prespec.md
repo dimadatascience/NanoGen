@@ -28,7 +28,7 @@ no dispersion, no co-occurrence.
 | lineage, compartment | `q96_pheno/out/sAML1_pheno.tsv` (from `01_tme_annotation.rds`) |
 | tumour cells | `q97g_grid/derived/sAML1_rule_ct.csv` `Leukemic` (primary); `q84_restart/derived/sAML1_ct.csv` with the production list |
 | 10x counts | `01_tme_annotation.rds`, sAML1 cells: marker genes, target genes, nCount_RNA |
-| WES normal | DRAGEN T/N VCF `231006_aml_caprioli/S29942_sAML1_D/S29942_sAML1_D.vcf.gz`, sample `S29943_sAML1_N`, FORMAT AD |
+| WES normal | DRAGEN T/N somatic VCF of sAML1 (path and sample names in `private/wes.json` on HPC), normal sample, FORMAT AD |
 
 ## 2. Cell sets
 

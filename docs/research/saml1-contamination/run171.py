@@ -18,12 +18,11 @@ import s171_lib as L
 S = "sAML1"
 W = C.W
 Q = os.environ["Q171"]
-OUT = f"{Q}/out"
+OUT = os.environ.get("OUT171", f"{Q}/out")
 QUICK = os.environ.get("QUICK") == "1"  # smoke test: small B
-B_BOOT, B_PERM, B_OD, SIMS = (200, 500, 500, 50) if QUICK else (4000, 10000, 10000, 1000)
+B_BOOT, B_PERM, B_OD, SIMS, B_POW = (200, 500, 500, 50, 200) if QUICK else (4000, 10000, 10000, 1000, 1000)
 TRUNK = ["T7", "T9", "T10", "T12"]
 FOCUS = ["T8", "T1"]
-CCF_T8 = 0.5322
 EPS = 0.005
 MIN_MOL, MIN_TUM = 20, 50
 LYMPH = {"T_CD4": "T", "T_CD8": "T", "T_gd": "T", "NK_cells": "NK", "B_early": "B", "B_mature": "B", "Plasma": "B"}
@@ -192,7 +191,10 @@ def main():
     expt = pd.DataFrame(exp_rows)
     tr = expt.set_index("T").loc[TRUNK]
     expd = dict(kappa0=k0, kappa0_genes_finite=len(fin), kappa0_genes_n=len(e_strict),
-                trunk_obs_over_pred=float((ncp.loc[TRUNK, "m"].sum()) / (ncp.loc[TRUNK, "n"] * tr["c_pred"]).sum()))
+                trunk_obs_over_pred=None)
+    den = float((ncp.loc[TRUNK, "n"] * tr["c_pred"]).sum())
+    if np.isfinite(den) and den > 0:
+        expd["trunk_obs_over_pred"] = float(ncp.loc[TRUNK, "m"].sum()) / den
     expt.to_csv(f"{OUT}/expression_aware.tsv", sep="\t", index=False)
 
     # check 4: overdispersion in NEG_clean
@@ -204,7 +206,7 @@ def main():
             continue
         x, p = L.overdisp(g["MUT"].values, g["n"].values, B=B_OD, seed=1714)
         c = g["MUT"].sum() / g["n"].sum()
-        pw = L.overdisp_power(g["n"].values, c, a=0.347, sims=SIMS, B=1000 if not QUICK else 200, seed=1715)
+        pw = L.overdisp_power(g["n"].values, c, a=0.347, sims=SIMS, B=B_POW, seed=1715)
         od_rows.append(dict(T=T, cells_n_ge2=len(g), c=c, X=x, df=len(g) - 1, p=p, power_carrier=pw))
     od = pd.DataFrame(od_rows, columns=["T", "cells_n_ge2", "c", "X", "df", "p", "power_carrier"])
     od["p_holm"] = holm(od["p"].values) if len(od) else []
@@ -214,7 +216,8 @@ def main():
     co = {T: L.cooc(frames["NEG_clean"], T, TRUNK) for T in FOCUS}
 
     # check 1: WES normal
-    vcf = "/hpcnfs/scratch/DIMA/zhan/dragen/231006_aml_caprioli/S29942_sAML1_D/S29942_sAML1_D.vcf.gz"
+    wes = json.load(open(f"{Q}/private/wes.json"))  # {"vcf": T/N VCF path, "normal": sample, "tumour": sample}
+    vcf = wes["vcf"]
     recs = []
     with gzip.open(vcf, "rt") as fh:
         for line in fh:
@@ -222,7 +225,7 @@ def main():
                 continue
             f_ = line.rstrip("\n").split("\t")
             if line.startswith("#"):
-                ni = f_.index("S29943_sAML1_N"); ti = f_.index("S29942_sAML1_D"); continue
+                ni = f_.index(wes["normal"]); ti = f_.index(wes["tumour"]); continue
             fmt = f_[8].split(":")
             ad_n = [int(x) for x in f_[ni].split(":")[fmt.index("AD")].split(",")]
             ad_t = [int(x) for x in f_[ti].split(":")[fmt.index("AD")].split(",")]
@@ -248,7 +251,10 @@ def main():
 
     res = dict(summary=summary, criteria=crit, prop=prop, expression=expd, cooc=co, eps=EPS, quick=QUICK,
                B=dict(boot=B_BOOT, perm=B_PERM, od=B_OD, sims=SIMS))
-    json.dump(res, open(f"{OUT}/result.json", "w"), indent=1, default=float)
+    with open(f"{OUT}/result.json", "w") as fh:
+        # NaN / Infinity are not JSON: write them as null
+        fh.write(json.dumps(res, indent=1, default=float).replace("-Infinity", "null")
+                 .replace("Infinity", "null").replace("NaN", "null"))
     print(json.dumps(res, indent=1, default=float))
     with pd.option_context("display.width", 200, "display.max_rows", 400):
         for name, t in [("c_by_set", cby), ("rho", rho), ("lineage", lin), ("overdisp", od), ("expr", expt),

@@ -115,7 +115,7 @@
   "kappa0": 0.0,
   "kappa0_genes_finite": 6,
   "kappa0_genes_n": 8,
-  "trunk_obs_over_pred": Infinity
+  "trunk_obs_over_pred": null
  },
  "cooc": {
   "T8": {
@@ -130,7 +130,7 @@
      4
     ]
    ],
-   "odds": NaN,
+   "odds": null,
    "p": 1.0
   },
   "T1": {

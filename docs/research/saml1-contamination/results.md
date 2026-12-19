@@ -6,31 +6,49 @@ Checks as pre-specified in [`prespec.md`](prespec.md) (committed `11fa323` befor
 
 ## Answer
 
-**The negative controls read MUT at T8 because about one in ten of them are clonal cells, not lymphocytes.**
+### Pre-specified readout (prespec §6)
+
+- **Doublet / misannotation: holds.** Dropping myeloid-flagged negatives cuts TRUNK c from 0.29 to 0.099 (upper
+  bound 0.16).
+  - Caveat: the flag threshold works out to about one marker UMI per cell (below), so this criterion is partly
+    mechanical.
+- **List artefact: does not hold** as pre-defined (production vs rule list, TRUNK c 0.34 vs 0.29). Both lists hold
+  the same cells (see the exploratory section).
+- **T8: ambiguous.**
+  - "Carried by lymphoid cells" needs a NEG_clean ρ_T8 lower bound above 1; it is 0 (ρ_T8 = 2.7 [0, 10.3]).
+  - "Consistent with ambient" needs an upper bound below 1/0.53; it is 10.3.
+  - The clean set holds only 27 T8 molecules. Check 2 could not test T8 (no lineage has 20 molecules), and neither
+    could check 4 (fewer than 10 cells with n ≥ 2).
+- **T1: ambiguous.** NEG_clean has 16 T1 molecules, below the 20-molecule minimum, so by prespec §4 T1 enters no
+  readout. ρ_T1 = 3.1 [0, 11.5] is shown for completeness only.
+- **Hence** sorted-fraction DNA joins the lab request (Consequences, item 3).
+
+### What drives c (exploratory `X_` sets, defined after the smoke run)
+
+**About one in ten negatives are clonal cells, not lymphocytes.**
 
 - **Who these cells are.** 101 rule-list negatives are labelled `B_early` (Pro-B 62, Pre-B 39). The annotation's own
   compartment puts every one of them outside `tme` (compartment *undefined*). 87 of them are also in the production
   list.
 - **They carry the trunk at tumour level.** TRUNK c = 0.62 [0.53, 0.69], against 0.56 in the tumour pseudobulk;
   κ_TRUNK = 1.17 [1.02, 1.33].
-- **T8 and T1 sit apart in them.** T8 is at c 0.40, carried on top of the trunk, and T1 is nearly absent (1 / 29
-  molecules).
-- **Lymphocytes in the `tme` compartment are close to clean.** TRUNK c: T_CD4 0.04, T_CD8 0.02, mature B 0.10 (31
+- **T8 and T1 sit apart in them.**
+  - T8 is at c 0.40, below the trunk's 0.62 in the same cells: ρ_T8 2.28 [1.20, 3.44].
+  - T1 is nearly absent: 1 / 29 molecules, ρ_T1 0.13 [0, 0.52].
+- **Lymphocytes in the `tme` compartment show little trunk.** TRUNK c: T_CD4 0.04, T_CD8 0.02, mature B 0.10 (31
   molecules), NK 0.16 [0.04, 0.30] (62 molecules).
 
-So, separately at the two targets:
+So, separately at the two targets, stated as far as the data go:
 
-- **T8: not ambient RNA, and not an ancestral or CH clone in lymphocytes.**
-  - T8 is read in cells that carry the trunk at clonal level, at a lower rate than the trunk (0.40 vs 0.62). That is a
-    subclone *inside* the tumour clone, not one that precedes it.
-  - Mature lymphocytes give too few T8 molecules to show anything: T 2 / 19, NK 0 / 9, mature B 0 / 0.
-  - **What stays open:** are the Pro-/Pre-B-labelled cells leukaemic cells mislabelled by the annotation, or B
-    progenitors made by the clone? Their genotype cannot tell these apart.
-- **T1: low c because T1 is nearly absent from that same population.** In clean lymphocytes T1 is unresolved (16
-  molecules).
-
-**Formally, by the pre-specified readout table:** "doublet / misannotation" holds. At T8 and at T1 the residual in
-the clean set is **ambiguous**. Sorted-fraction DNA therefore joins the lab request (below).
+- **T8.**
+  - Ambient RNA is **not supported**: the signal sits in one clonal population, not spread across lineages.
+  - An ancestral or CH clone is **not supported**: T8 is read in cells that carry the trunk, at a lower rate than the
+    trunk. That fits a subclone inside the tumour clone.
+  - Involvement of mature lymphocytes is **not testable**: they give too few T8 molecules (T 2 / 19, NK 0 / 9, mature
+    B 0 / 0), so no upper bound exists.
+  - **Open:** are the Pro-/Pre-B-labelled cells leukaemic cells mislabelled by the annotation, or B progenitors made by
+    the clone? Their genotype cannot tell these apart.
+- **T1.** Its low c comes from its near-absence in that same population. In clean lymphocytes T1 is unresolved.
 
 ## Check by check
 
@@ -45,6 +63,9 @@ the clean set is **ambiguous**. Sorted-fraction DNA therefore joins the lab requ
 | T8 | 0 / 343 | 1.0 |
 | T1 | 0 / 106 | 1.0 |
 | every other target | 0 alt (one alt read at T15, 1 / 457) | – |
+
+- T11 (indel) matched its VCF record by nearest position (`exact = False`), because the representations differ. Its
+  tumour depth and VAF agree with the WES table.
 
 - **What this rules out:** the normal shows no tumour, trunk or T8 signal. The 95 % upper bound of the T8 VAF is
   0.9 %.
@@ -76,10 +97,15 @@ TRUNK = T7, T9, T10, T12.
   - in the rule list: T9 p 3 × 10⁻⁴, T11 p 3 × 10⁻⁴, T10 p 0.007;
   - in NEG_clean: T9 p 0.0025;
   - order of c: B > NK > T.
+  - T8 and T1 were not testable: no lineage reaches 20 molecules at either target in NEG_clean, and in the rule
+    list only B does.
 
 ### Check 3: cross-target proportionality (NEG_clean vs tumour)
 
 - **3a:** proportionality is rejected. LR 15.0, φ 1.28, df 4, p 0.019, over T7–T11.
+  - The set includes T11, because 3a's inclusion rule (≥ 20 / ≥ 50 molecules) does not exclude it. "Never pooled" in
+    prespec §2 refers to the TRUNK pool. Since a cancels in the ratio c/q, including T11 is valid here, but the test
+    was not rerun without it.
 - **Contrasts:**
   - ρ_T8 = 2.7 [0, 10.3] and ρ_T1 = 3.1 [0, 11.5]. Both are **ambiguous**: the clean set holds only 27 molecules at
     T8 and 16 at T1.
@@ -87,6 +113,8 @@ TRUNK = T7, T9, T10, T12.
   - ρ_T1 lies below 1 in the production set: 0.38 [0, 0.98].
 - **3b is uninformative, a flaw of the pre-specification.** κ0 was computed on NEG_clean, which by construction holds
   no cell with myeloid-marker UMIs. So κ0 = 0, and the predicted ambient level is 0.
+  - The κ0 code was also fixed after the smoke run (b285e49): a NaN median had silently become a factor of 1. The fix
+    does not change any pre-specified quantity.
 
 ### Check 4: overdispersion (NEG_clean)
 
@@ -127,7 +155,7 @@ presented as positive*. It is reported here only because it explains c.
      changes no frozen result here.
 2. **#170's exclusion of sAML1 stands,** with a better reason: its negatives are not negatives.
 3. **Lab request (decisions-166 §10).** The question at T8 is now: are the Pro-/Pre-B-labelled clonal cells B
-   progenitors or mislabelled blasts? That needs DNA from:
+   progenitors or mislabelled leukaemic cells? That needs DNA from:
    - a **CD19⁺CD10⁺ (or CD34⁺CD19⁺) B-progenitor** fraction, added to the CD3, CD19 (mature), NK and CD34 fractions;
    - genotyped at T8, T1 and the trunk.
 

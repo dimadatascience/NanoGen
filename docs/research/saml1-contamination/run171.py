@@ -92,6 +92,12 @@ def main():
     for base in ("NEG_rule", "NEG_clean"):
         for lin in ("T", "B", "NK"):
             sets[f"{base}_{lin}"] = {b for b in sets[base] if LYMPH[ph.loc[b, "aggregated_ct"]] == lin}
+    # X_: exploratory, added after the smoke run (not in prespec.md): rule negatives by aggregated_ct x compartment
+    for act in LYMPH:
+        for comp, test in (("tme", lambda c: c == "TME"), ("nontme", lambda c: c != "TME")):
+            sets[f"X_{act}_{comp}"] = {b for b in rule if ph.loc[b, "aggregated_ct"] == act and test(ph.loc[b, "ct"])}
+    sets["X_NEG_rule_nontme"] = {b for b in rule if ph.loc[b, "ct"] != "TME"}
+    sets["X_flagged_0.10"] = flag[0.10]
     frames = {k: cells[cells["bc"].isin(v)] for k, v in sets.items()}
     summary = dict(n_cells={k: len(v) for k, v in sets.items()},
                    n_cells_in_run={k: int(f["bc"].nunique()) for k, f in frames.items()},
@@ -144,7 +150,7 @@ def main():
         f = frames[base].assign(lin=lambda x: x["bc"].map(lambda b: LYMPH[ph.loc[b, "aggregated_ct"]]))
         for T in Ts:
             g = f[(f["T"] == T) & ((f["MUT"] + f["WT"]) > 0)]
-            ok = g.groupby("lin").apply(lambda x: (x["MUT"] + x["WT"]).sum() >= MIN_MOL).sum()
+            ok = int(((g["MUT"] + g["WT"]).groupby(g["lin"]).sum() >= MIN_MOL).sum())
             if ok < 2:
                 continue
             x, p = L.lineage_perm(g, B=B_PERM, seed=1712)
@@ -174,17 +180,18 @@ def main():
         x = ex[g] / ex["nCount_RNA"]
         return float(x.reindex(list(a)).dropna().mean() / x.reindex(list(b)).dropna().mean())
     e_strict = {g: rel(g, clean, tum) for g in STRICT if g in ex.columns}
-    k0 = float(np.median(list(e_strict.values())))
+    fin = [v for v in e_strict.values() if np.isfinite(v)]
+    k0 = float(np.median(fin)) if fin else np.nan
     exp_rows = []
     for T in Ts:
         g = gene_of[T]
         e = rel(g, clean, tum) if g in ex.columns else np.nan
-        pred = tq.loc[T, "c"] * min(1.0, k0 / e) if e and np.isfinite(e) and e > 0 else np.nan
+        pred = tq.loc[T, "c"] * min(1.0, k0 / e) if np.isfinite(k0) and np.isfinite(e) and e > 0 else np.nan
         exp_rows.append(dict(T=T, e_t=e, q_t=tq.loc[T, "c"], c_pred=pred, c_obs=ncp.loc[T, "c"], n_obs=int(ncp.loc[T, "n"]),
                              obs_over_pred=ncp.loc[T, "c"] / pred if pred and pred > 0 else np.nan))
     expt = pd.DataFrame(exp_rows)
     tr = expt.set_index("T").loc[TRUNK]
-    expd = dict(kappa0=k0, kappa0_genes_n=len(e_strict),
+    expd = dict(kappa0=k0, kappa0_genes_finite=len(fin), kappa0_genes_n=len(e_strict),
                 trunk_obs_over_pred=float((ncp.loc[TRUNK, "m"].sum()) / (ncp.loc[TRUNK, "n"] * tr["c_pred"]).sum()))
     expt.to_csv(f"{OUT}/expression_aware.tsv", sep="\t", index=False)
 
@@ -230,7 +237,7 @@ def main():
         if r is None:
             nrows.append(dict(T=T, found=False)); continue
         k, N = r[5][1], sum(r[5][:2])
-        nrows.append(dict(T=T, found=True, exact=bool(exact), filter_pass=r[4] == "PASS", normal_alt=k, normal_depth=N,
+        nrows.append(dict(T=T, found=True, exact=bool(exact), normal_alt=k, normal_depth=N,
                           normal_vaf=k / N if N else np.nan, tumour_alt=r[6][1], tumour_depth=sum(r[6][:2]),
                           tumour_vaf=r[6][1] / sum(r[6][:2]) if sum(r[6][:2]) else np.nan,
                           p_vs_eps=float(binom.sf(k - 1, N, EPS)) if N else np.nan))

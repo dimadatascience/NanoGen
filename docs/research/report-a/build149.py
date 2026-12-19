@@ -803,7 +803,7 @@ def main():
         + '<div class="posthoc"><div class="phl">What the evidence suggests (post-hoc reading, not pre-registered)</div>'
           f'<p>At MAPQ 20 only {s20:.2f} of the tumour cells v3 calls at T1 are MUT, at a target WES says every tumour cell carries. At MAPQ 10 it is {s10:.2f}. '
           f'Control cells barely move ({int(t1g(20, "v3", "neg").MUT)} → {int(t1g(10, "v3", "neg").MUT)} MUT calls), so the extra MUT calls are in tumour cells, as a real mutation would be, not spread like noise. '
-          'So most of v3\'s WT calls at T1, and with them PALM11E\'s C1 result, come from the MAPQ limit dropping mutant reads, not from v3\'s contamination null: '
+          'So most of v3\'s WT calls at T1 come from the MAPQ limit dropping mutant reads, not from v3\'s contamination null, and probably so does PALM11E\'s C1 result (C1 itself was not re-run): '
           f'at MAPQ 20 the target\'s control cells show no mutant molecule, so c = 0 and v3 calls exactly as v2.</p>'
           f'<p>v3-ub follows v3 at every limit: its bound adds little here because the control cells carry many molecules. '
           f'v1, which has no MAPQ limit, calls {v1mut:,} tumour cells MUT at T1, close to v3\'s {int(t1g(10, "v3", "tum").MUT):,} at MAPQ 10 (but {v1wt:,} WT against {int(t1g(10, "v3", "tum").WT):,}). '

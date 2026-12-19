@@ -778,8 +778,8 @@ def main():
         + table(["stratum", "v1→v3 fixed-weight [95 % CI]", "natural", "δ_noise", "result", "basis"], c1tab) + '<div class="posthoc"><div class="phl">What the evidence suggests (post-hoc reading, not pre-registered)</div>' + '<p>v3 turns many of v1\'s tumour MUT calls into WT: over the limit in 4 of 5 patients (PALM08E, PALM11E, PALM14E, AML5). '
           'This alone does not show that v3 misses real mutations. v1 is not ground truth: on these BAMs it calls 1.7 to 4.2 times as many MUT cells as v3 (ticket 109), and C2 below finds no sign that the lost calls were real. '
           'PALM11E is different: its result comes from T1, its clonal indel, and there most of v3\'s WT calls come from v2\'s MAPQ ≥ 20 limit, not from v3\'s null (next subsection).</p>' + f'<p>v3→v3-ub is within the limit in all 5 patients: only {ub_wt_total} calls move to WT ({ub_wt_where}).</p>' + '</div>')
-    t1 = num(T("t1mapq"), ["mapq", "MUT", "WT", "NA", "P_s", "n_neg_umis", "n_neg_mut", "c", "c_ub", "P_null"])
-    t1g = lambda mq, ver, cp: t1[(t1.mapq == mq) & (t1.version == ver) & (t1.comp == cp)].iloc[0]  # noqa: E731
+    t1mq = num(T("t1mapq"), ["mapq", "MUT", "WT", "NA", "P_s", "n_neg_umis", "n_neg_mut", "c", "c_ub", "P_null"])
+    t1g = lambda mq, ver, cp: t1mq[(t1mq.mapq == mq) & (t1mq.version == ver) & (t1mq.comp == cp)].iloc[0]  # noqa: E731
     m11 = c1[(c1["sample"] == "PALM11_E") & (c1.comp == "tum") & (c1.target == "T1") & (c1.vc == "indel") & (c1.cl == "clonal") & (c1.trans == "v3>ub")]
     for ver, side in (("v3", "frm"), ("v3-ub", "to")):
         got = {g_: m11[m11[side] == g_].n.sum() for g_ in ("MUT", "WT", "NA")}

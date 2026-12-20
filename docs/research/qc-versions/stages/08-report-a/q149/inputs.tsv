@@ -1,0 +1,25 @@
+# key	path relative to the scmseq working folder (ticket 159)
+umi_alarms	q112_umiqc/out/full/collect/alarms.tsv
+umi_flags	q112_umiqc/out/full/collect/flags.tsv
+umi_noise	q112_umiqc/out/full/collect/noise_floor.tsv
+u5	q112_umiqc/out/full/PALM14_E/u5_saturation.tsv
+call_alarms	q113_callqc/out/full/collect/alarms.tsv
+call_flags	q113_callqc/out/full/collect/flags.tsv
+call_noise	q113_callqc/out/full/collect/noise_floor.tsv
+call_metrics	q113_callqc/out/full/collect/metrics_all.tsv
+call_c1	q113_callqc/out/full/collect/c1_matrix_all.tsv
+call_D1	q113_callqc/out/full/collect/kmin_D1.tsv
+runpair	q109_v1canon/out/runpair_PALM14_E.tsv
+survivors	q149_report/kmin_survivors/out/full/survivors.tsv
+u3_per_target_PALM07_E	q149_report/u3_ref/out/full/PALM07_E/per_target.tsv
+u3_per_target_PALM21_E	q149_report/u3_ref/out/full/PALM21_E/per_target.tsv
+u3_pooled_PALM07_E	q149_report/u3_ref/out/full/PALM07_E/pooled.tsv
+u3_pooled_PALM21_E	q149_report/u3_ref/out/full/PALM21_E/pooled.tsv
+u3_reading_PALM07_E	q149_report/u3_ref/out/full/PALM07_E/reading.tsv
+u3_reading_PALM21_E	q149_report/u3_ref/out/full/PALM21_E/reading.tsv
+tkey	q116_classkey/target_class_key.tsv
+frozen_umi_md	q149_report/frozen/umi-qc@20d0f27.md
+frozen_call_md	q149_report/frozen/call-qc@550414a.md
+frozen_versions_md	q149_report/frozen/versions@bf37ccc.md
+frozen_verdict_md	q149_report/frozen/confirmation-verdict@c637110.md
+t1mapq	q149_report/t1_mapq/t1_mapq.tsv

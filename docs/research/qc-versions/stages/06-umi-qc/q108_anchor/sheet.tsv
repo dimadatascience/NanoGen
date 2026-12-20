@@ -1,0 +1,7 @@
+PALM07_E	lib2	/hpcnfs/scratch/P_DIMA_SCMSEQ/analysis/scrnaseq/piva_analysis/tenx/samples_pre032024/results/cellranger/count/S51432_Palm_07_2/outs/molecule_info.h5
+PALM07_E	lib1	/hpcnfs/scratch/P_DIMA_SCMSEQ/analysis/scrnaseq/piva_analysis/tenx/samples_pre032024/results/cellranger/count/S51431_Palm_07_1/outs/molecule_info.h5
+PALM08_E	cr	/hpcnfs/scratch/P_DIMA_SCMSEQ/analysis/scrnaseq/piva_analysis/tenx/samples_pre032024/results/cellranger/count/S52267_Palm_08_E/outs/molecule_info.h5
+PALM11_E	cr	/hpcnfs/scratch/P_DIMA_SCMSEQ/analysis/scrnaseq/piva_analysis/tenx/samples_032024/results/cellranger/count/S55506_Palm_11/outs/molecule_info.h5
+PALM14_E	cr	/hpcnfs/scratch/P_DIMA_SCMSEQ/analysis/scrnaseq/piva_analysis/tenx/samples_pre032024/results/cellranger/count/S54694_Palm_14_E/outs/molecule_info.h5
+PALM21_E	cr2025	/hpcnfs/scratch/P_DIMA_SCMSEQ/analysis/scrnaseq/piva_analysis/tenx/samples_022025/results/cellranger/count/S60984_PALM_21/outs/molecule_info.h5
+PALM21_E	cr2026	/hpcnfs/scratch/P_DIMA_SCMSEQ/analysis/scrnaseq/ozay_analysis/tenx/samples_260901/cellranger/count/PALM21_E/outs/molecule_info.h5
